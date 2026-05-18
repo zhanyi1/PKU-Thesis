@@ -1,0 +1,111 @@
+% Copyright (c) 2008-2009 solvethis
+% Copyright (c) 2010-2016,2018-2019,2022 Casper Ti. Vector
+% Copyright (c) 2021 Kurapica
+% Copyright (c) 2022 iofu728
+% Overleaf version.
+
+%*********************************************************************
+% iofu728-pkuthss: 北京大学研究生学位论文模板
+% 2022/07/16 v1.1.0
+%*********************************************************************
+
+% 关键改动 1：
+% 加 openany（若 pkuthss 透传 book 选项，会直接取消“奇数页开章”补空白页）
+\documentclass[fontset=fandol,ugly,language=chinese,openany]{pkuthss}
+
+% \usepackage[backend=biber,style=gb7714-2015]{biblatex}
+\usepackage[
+    backend=biber,
+    style=gb7714-2015,
+    sorting=none
+]{biblatex}
+
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\usepackage{float}
+\usepackage{caption}
+\usepackage{pdfpages}
+
+% 示例文档用包和设定，该段均可移除.
+\usepackage{enumitem,fancyvrb}
+\usepackage{booktabs,multirow,longtable,makecell} % 表格相关
+\RecustomVerbatimEnvironment{Verbatim}{Verbatim}{frame = single, tabsize = 4, fontsize=\footnotesize}
+\renewcommand{\v}[1]{\boldsymbol{#1}}
+\newcommand\pkg[1]{\textsf{#1}}
+
+% 参考文献边距字体
+\setlength{\bibitemsep}{3bp}
+\renewcommand*{\bibfont}{\zihao{5}\linespread{1.27}\selectfont}
+
+\pkuthssinfo{
+    cthesisname = {硕士学位论文},
+    thesiscover = {硕士研究生学位论文},
+    ethesisname = {Master Thesis},
+    ctitle = {无数据库依赖的Text-to-SQL评估：基于图的功能正确性度量方法},
+    etitle = {Towards Database-Free Text-to-SQL Evaluation: A Graph-Based Metric for Functional Correctness},
+    cauthor = {詹怡}, eauthor = {Zhan Yi},
+    studentid = {2301213240},
+    % 具体时间以教务为准，初稿3月，送审4月，答辩5月，最终6月。
+    date = {\zhdigits{2026}\ \ 年\ \ \zhnumber{5}\ \ 月},
+    school = {计算机学院},
+    cmajor = {计算机软件与理论 }, emajor = {Computer Software and Theory},
+    direction = {程序设计语言；人工智能},
+    mentorlines = {1},
+    % 副教授 A.P. 讲师 Lec.
+    cmentor = {陈泓婕\enspace 副教授}, ementor = {Associate Professor Hongjie Chen},
+    ckeywords = {文本到SQL评测，功能正确性，基于图的评测指标，图神经网络},
+    ekeywords = {Text-to-SQL Evaluation, Functional Correctness, Graph-based Metric, Graph Neural Networks},
+    % 盲审模式参数, 需在documentclass增加blind
+    blindid = {XXXXXXXXX}, discipline = {XXXX}
+}
+\addbibresource{ref3.bib}
+
+% 关键改动 2：
+% 不管模板内部哪里用了 \cleardoublepage，都强制变成 \clearpage，避免补空白页
+\let\cleardoublepage\clearpage
+
+\begin{document}
+    \frontmatter
+    \pagestyle{empty}
+    \maketitle
+    \clearpage
+    % 需替换门户版权声明pdf
+    \include{chap/copy}
+
+    \clearpage
+    \pagestyle{plain}
+    \setcounter{page}{0}
+    \pagenumbering{Roman}
+    \include{chap/abs}
+    \tableofcontents
+    % 如有需要使用表格索引、插图索引
+    \listoftables
+    \listoffigures
+    % 如有需要使用主要符号对照表
+    % \include{chap/deno}
+
+    \mainmatter
+    \include{chap/chap1}
+    \include{chap/chap2}
+    \include{chap/chap3}
+    \include{chap/chap4}
+    \include{chap/chap5}
+    \include{chap/chap6}
+    \include{chap/chap7}
+
+    \appendix
+    \printbibliography[heading = bibintoc]
+
+    
+    % 如有需要使用研究生成果页
+    % \include{chap/ach}
+
+    \backmatter
+    \include{chap/ack}
+    % 需替换门户原创页pdf/扫描pdf
+    \include{chap/origin}
+
+\end{document}
+
+% vim:ts=4:sw=4

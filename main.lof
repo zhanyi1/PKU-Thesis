@@ -1,0 +1,30 @@
+\addvspace {10.0pt}
+\contentsline {figure}{\numberline {1.1}{\ignorespaces 冗余 JOIN 导致执行类评估假阳性的示例}}{4}{figure.caption.7}%
+\addvspace {10.0pt}
+\addvspace {10.0pt}
+\contentsline {figure}{\numberline {3.1}{\ignorespaces SQL的抽象语法树与RelNode表示}}{26}{figure.caption.8}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces 谓词下推的SQL示例}}{28}{figure.caption.9}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces 谓词下推的RelNode结构}}{29}{figure.caption.10}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces RelPM部分匹配示意}}{33}{figure.caption.11}%
+\addvspace {10.0pt}
+\contentsline {figure}{\numberline {4.1}{\ignorespaces FuncEvalGMN整体流程}}{36}{figure.caption.12}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces 内容节点表征模型}}{39}{figure.caption.13}%
+\contentsline {figure}{\numberline {4.3}{\ignorespaces 跨图全局位置编码示意}}{41}{figure.caption.14}%
+\contentsline {figure}{\numberline {4.4}{\ignorespaces 图匹配网络编码流程}}{43}{figure.caption.15}%
+\contentsline {figure}{\numberline {4.5}{\ignorespaces 不同传播阶段的注意力图}}{47}{figure.caption.16}%
+\addvspace {10.0pt}
+\contentsline {figure}{\numberline {5.1}{\ignorespaces 数据集构建流程}}{49}{figure.caption.17}%
+\addvspace {10.0pt}
+\contentsline {figure}{\numberline {6.1}{\ignorespaces 关键结构子集上的 AUC 对比}}{60}{figure.caption.21}%
+\contentsline {figure}{\numberline {6.2}{\ignorespaces 不同模型变体的 AUC 训练趋势}}{63}{figure.caption.25}%
+\contentsline {figure}{\numberline {6.3}{\ignorespaces 不同 SQL 生成模型的评估结果}}{64}{figure.caption.26}%
+\contentsline {figure}{\numberline {6.4}{\ignorespaces 冗余 JOIN 导致的假阳性示例}}{65}{figure.caption.27}%
+\contentsline {figure}{\numberline {6.5}{\ignorespaces Test Suite Accuracy 假阳性示例（一）}}{65}{figure.caption.28}%
+\contentsline {figure}{\numberline {6.6}{\ignorespaces Test Suite Accuracy 假阳性示例（二）}}{66}{figure.caption.29}%
+\contentsline {figure}{\numberline {6.7}{\ignorespaces Test Suite Accuracy 假阴性示例}}{66}{figure.caption.30}%
+\contentsline {figure}{\numberline {6.8}{\ignorespaces FuncEvalGMN 假阳性示例}}{66}{figure.caption.31}%
+\contentsline {figure}{\numberline {6.9}{\ignorespaces FuncEvalGMN 假阴性示例}}{67}{figure.caption.32}%
+\addvspace {10.0pt}
+\addvspace {10.0pt}
+\contentsfinish 
+\contentsfinish 

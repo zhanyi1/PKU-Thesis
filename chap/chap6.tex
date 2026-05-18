@@ -1,0 +1,378 @@
+\chapter{实验设计与结果分析}
+\label{sec:ch6_experiments}
+
+本章围绕“评估器能否稳定判断预测 SQL 与参考 SQL 的功能一致性”这一核心问题展开实验分析。与传统 Text-to-SQL 评测不同，本文研究目标并非训练 SQL 生成模型，而是训练一个面向 SQL 查询对的功能一致性评估器：给定预测 SQL、参考 SQL 以及必要的数据库模式信息，模型输出二值一致性判断或连续相似度分数，用于衡量两条 SQL 是否在功能上保持一致。
+
+本章实验主要回答四个问题。其一，FuncEvalGMN 在 Spider-pair 数据集以及 BIRD、Spider-DK、WikiSQL 等跨域测试集上是否能够稳定区分功能一致与功能不一致的 SQL 查询对。其二，模型在 JOIN、嵌套查询和 GROUP BY 等关键结构上是否具有较好的鲁棒性。其三，RelNode 表示、逻辑流与数据流、全局位置编码和图对比学习等关键组件是否能够带来有效提升。其四，本文方法相较于执行类指标和大语言模型评估，在无数据库依赖、低假阳性和结构可解释性方面是否具有补充价值。
+
+需要说明的是，FuncEvalGMN 并不被定位为对 Test Suite Accuracy 或大语言模型评估的完全替代，而是面向数据敏感、测试数据库难以维护、模型需要快速离线迭代的场景，提供一种结构化、低成本且可解释的补充评估方案。执行类指标在数据库可用且测试覆盖充分时仍具有较强判别能力；大语言模型评估在复杂案例解释中也具有一定优势。本文方法的价值在于，在评估推理阶段不访问真实数据库内容、不执行 SQL 的条件下，利用 SQL 逻辑执行结构和跨图匹配机制，对功能一致性进行可迁移的判断。
+
+\section{实验设置与评测指标}
+\label{sec:ch6_setup}
+
+\noindent\textbf{数据集与划分。}
+训练集采用 Spider-pair train，验证与域内测试采用 Spider-pair dev，跨域测试采用 BIRD-pair dev、Spider-DK-pair dev 与 WikiSQL-pair dev。数据构建与标签流程见第 \ref{chap:dataset} 章与图 \ref{fig:dataset}。Spider 是 Text-to-SQL 领域广泛使用的跨数据库基准，能够检验模型在未见数据库上的泛化能力 \citep{yu2018spider}；Spider-DK 在 Spider 基础上引入领域知识扰动，用于考察模型对问题表达和语义约束变化的鲁棒性 \citep{gan2021exploringunderexploredlimitationscrossdomain}；BIRD 包含更复杂、更接近真实业务场景的数据库和查询，具有更高结构复杂度和领域多样性 \citep{li2024can}；WikiSQL 以单表查询为主，SQL 结构相对简单，但可用于检验模型是否能够从复杂多表场景迁移到简单表格查询场景 \citep{zhongSeq2SQL2017}。
+
+不同数据集的作用并不完全相同。Spider-pair dev 主要用于检验模型在同一基准但未见数据库上的泛化能力；BIRD-pair dev 用于检验模型面对真实复杂 SQL 分布时的迁移能力；Spider-DK-pair dev 更强调领域知识扰动下的鲁棒性；WikiSQL-pair dev 则用于分析模型在简单查询结构上的适应性。因此，若模型能够在这四类数据集上均保持较强 AUC，说明其并非只记忆 Spider 中的固定模式，而是具有一定跨数据集和跨结构分布的泛化能力。
+
+\noindent\textbf{评价指标。}
+由于不同评估方法的输出形式并不一致，本文采用 AUC、Spearman R 和 Kendall-Tau 三类指标进行综合评价。AUC 衡量评估器区分功能一致与功能不一致 SQL 查询对的能力；Spearman R 和 Kendall-Tau 衡量连续得分与真实标签排序之间的一致性。
+
+AUC 表示 ROC 曲线下的面积。ROC 曲线以假阳性率 $\mathrm{FPR}$ 为横轴、真阳性率 $\mathrm{TPR}$ 为纵轴，描述二分类器在不同判别阈值 $\xi$ 下的性能变化。令 $\mathrm{TPR}(\xi)$ 与 $\mathrm{FPR}(\xi)$ 分别表示阈值为 $\xi$ 时的真阳性率与假阳性率，则 AUC 可写为：
+\[
+AUC=\int \mathrm{TPR}(\xi)\,\mathrm{FPR}'(\xi)\,d\xi,
+\]
+其中 $\mathrm{FPR}'(\xi)$ 表示 $\mathrm{FPR}$ 关于阈值 $\xi$ 的导数 \citep{huang2005using}。直观上，AUC 衡量随机抽取一个正样本与一个负样本时，评估器给正样本更高分的概率，因此与具体阈值选择无关。在本文中，AUC 最直接反映评估器区分功能一致与功能不一致 SQL 查询对的能力，因此作为主要指标。
+
+Spearman R 是基于秩的非参数相关性度量，用于衡量两组变量排序之间的单调一致性。设评估器输出分数为 $Y^1$，真实标签或由标签诱导的目标排序为 $Y^2$，记 $\mathrm{R}(Y)$ 为对 $Y$ 排序后得到的秩，则 Spearman 相关系数定义为：
+\[
+r_{s}=\frac{\operatorname{cov}(\mathrm{R}(Y^1), \mathrm{R}(Y^2))}
+{\sigma_{\mathrm{R}(Y^1)} \sigma_{\mathrm{R}(Y^2)}},
+\]
+其中 $\operatorname{cov}(\cdot,\cdot)$ 为协方差，$\sigma$ 为标准差 \citep{pranklin1974introduction}。该指标强调分数是否能够保持正确的相对顺序，对线性缩放不敏感。
+
+Kendall-Tau 同样用于度量排序一致性，但它从成对比较角度出发。给定任意样本对 $(i,j)$，若在两种排序下相对顺序一致，则称为一致对；若相对顺序相反，则称为不一致对。Kendall-Tau 定义为：
+\[
+\tau = \frac{Concordant - Discordant}{Concordant + Discordant},
+\]
+其中 $Concordant$ 与 $Discordant$ 分别为一致对与不一致对的数量 \citep{kendall1938new}。相比 Spearman R，Kendall-Tau 更直接反映排序中有多少成对关系被正确保留，因此可作为排序质量的补充指标。
+
+需要特别说明的是，AUC 与 Spearman R、Kendall-Tau 关注的问题并不完全相同。AUC 主要衡量二分类可分性，即随机抽取一个正样本和一个负样本时，评估器是否倾向于给正样本更高分。只要正负样本在整体上能够被较好分开，即使连续相似度分数没有经过严格校准，AUC 仍可以较高。相比之下，Spearman R 和 Kendall-Tau 更关注所有样本之间的排序一致性，对分数尺度、样本内部排序和局部顺序扰动更敏感。
+
+这一差异对于理解本文实验结果非常重要。SQL 功能一致性本质上是一个离散二值属性，即两条 SQL 在功能上是否一致；但 FuncEvalGMN 输出的是连续相似度分数。对于很多正样本而言，两条 SQL 可能语法差异很大但功能一致；对于很多负样本而言，两条 SQL 可能结构相似但仅存在细微语义差异。模型只要能够将正负样本分开，就能够取得较高 AUC；但由于连续相似度还会受到结构差异程度、字段名差异、局部算子差异和跨图对齐置信度影响，其排序相关性可能低于 AUC。因此，出现“AUC 较高但 Spearman R 和 Kendall-Tau 相对较低”的现象并不矛盾，它说明模型具有较强二分类判别能力，但连续相似度分数并不一定完全等同于人工定义的功能一致性标签排序。
+
+\noindent\textbf{对比方法。}
+为覆盖主流评估范式，本章对比方法分为四类。匹配类方法包括 CrystalBLEU \citep{eghbali2022crystalbleu}、CodeBLEU \citep{ren2020codebleu}、ASTPM 与 RelPM；预训练模型类方法包括 CodeBERTScore \citep{zhou2023codebertscore, feng-etal-2020-codebert}、CodeScore \citep{dong2023codescore} 以及以 GPT-4 为裁判的 G-eval \citep{mcaleese2024llmcriticshelpcatch, liu2023gevalnlgevaluationusing}；等价验证类方法包括 SPES \citep{zhou2022spes}；执行类方法包括 Test Suite Accuracy \citep{zhong2020semantic}。这些方法分别代表文本或结构匹配、预训练语义相似度、符号等价验证与执行判别四种评估思路。
+
+\section{总体性能分析}
+\label{sec:ch6_main_results}
+
+表 \ref{tab:results} 汇报了不同方法在 Spider-pair dev、BIRD-pair dev、Spider-DK-pair dev 与 WikiSQL-pair dev 上的 AUC、Kendall-Tau 和 Spearman R。整体来看，FuncEvalGMN 在四个数据集上的 AUC 均取得最优或接近最优表现，说明基于 RelNode 多关系图和跨图匹配网络的评估方法能够有效区分功能一致与功能不一致的 SQL 查询对。
+
+\begin{table*}[h!]
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+    \centering
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{|l|l|ccc|ccc|ccc|ccc|}
+        \hline
+        \multirow{3}{*}{\textbf{Method Type}} & \multirow{3}{*}{\textbf{Method}} & \multicolumn{12}{c|}{\textbf{Dataset}} \\
+        \cline{3-14}
+        & & \multicolumn{3}{c|}{\textbf{Spider-pair dev}} & \multicolumn{3}{c|}{\textbf{BIRD-pair dev}} & \multicolumn{3}{c|}{\textbf{Spider-DK-pair dev}} & \multicolumn{3}{c|}{\textbf{WikiSQL-pair dev}} \\
+        \cline{3-14}
+        & & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} \\
+        \hline
+        \multirow{4}{*}{Matching-based} & CrystalBLEU & 0.6721 & 0.2424 & 0.2966 & 0.7617 & 0.3130 & 0.3831 & 0.7364 & 0.2963 & 0.3627 & 0.7095 & 0.2869 & 0.3373 \\
+                                        & CodeBLEU (with ROT) & 0.8395 & 0.4852 & 0.5864 & 0.7776 & 0.3917 & 0.4796 & 0.7489 & 0.3241 & 0.3852 & 0.6425 & 0.1884 & 0.2270 \\
+                                        & ASTPM & 0.8281 & 0.4824 & 0.5718 & 0.8038 & 0.3683 & 0.4457 & 0.8712 & 0.4838 & 0.5723  & 0.6658 & 0.2284 & 0.2667 \\
+                                        & RelPM & 0.8442 & 0.5028 & 0.5967 & 0.8357 & 0.4054 & 0.4927 & 0.8872 & 0.4929 & 0.5959 & 0.7419  & 0.3427 & 0.3910 \\
+        \hline
+        \multirow{3}{*}{Pre-trained Model-based} & CodeBertScore & 0.7044 & 0.2877 & 0.3522 & 0.7405 & 0.2875 & 0.3521 &  0.7522 & 0.3160 & 0.3869 & 0.6707 & 0.2216 & 0.2713 \\
+                                                & CodeScore & 0.8637 & 0.5123 & 0.6268 & 0.8051 & 0.4296 & 0.5257 & 0.7107 & 0.2643 & 0.3233 & - & - & - \\
+                                                & G-eval (GPT-4) & 0.6386 & 0.3504 & 0.3504 & 0.7042 & 0.3685 & 0.3685 & 0.7212 & 0.4103 & 0.4103 & 0.6139 & 0.2857 & 0.2857 \\
+        \hline 
+        Equivalence Verifier-based & SPES & 0.7109 & 0.4805 & 0.4805 & 0.7496 & 0.5565 & 0.5565 & 0.7577 & 0.5805 & 0.5805 & 0.6083 & 0.2103 & 0.2103 \\
+        \hline
+        Execution Accuracy-based &  Test Suite & 0.9637 & \textbf{0.9316} & \textbf{0.9316} & 0.9267 & \textbf{0.8994} & \textbf{0.8994} & 0.9277 & \textbf{0.8958} & \textbf{0.8958} & - & - & - \\
+        \hline
+        GNN & FuncEvalGMN & \textbf{0.9750} & 0.8529 & 0.8529 & \textbf{0.9272} & 0.7563 & 0.7563 & \textbf{0.9753} & 0.8741 & 0.8741 & \textbf{0.9910} & \textbf{0.9155} & \textbf{0.9155} \\
+        \hline
+    \end{tabular}
+    }
+    \caption{四个 dev 数据集上的总体性能对比}
+    \label{tab:results}
+\end{table*}
+
+从数据集角度看，WikiSQL-pair dev 以单表查询为主，SQL 结构相对规整，跨图对齐难度较低，因此 FuncEvalGMN 能够取得较高 AUC 和排序相关性。Spider-pair dev 与训练集同源但数据库不重叠，主要用于检验模型在标准跨数据库场景下的泛化能力。Spider-DK-pair dev 引入领域知识扰动，可用于观察模型对语义表达变化的鲁棒性。BIRD-pair dev 包含更复杂、更接近真实业务场景的 SQL 结构，在该数据集上取得与执行类指标相当甚至略优的 AUC，说明本文方法在复杂跨域场景中具有实际应用价值。
+
+需要进一步解释的是，FuncEvalGMN 在部分数据集上表现为 AUC 较高，但 Kendall-Tau 和 Spearman R 等排序相关性指标相对低于 Test Suite Accuracy。该现象并不矛盾。AUC 主要衡量正负样本的整体可分性，而排序相关性指标更关注连续相似度分数与标签排序之间的细粒度一致性。SQL 功能一致性标签本质上是二值标签，并不提供连续相似程度标注。因此，模型只要能够将功能一致样本整体排在功能不一致样本之前，就可以取得较高 AUC；但同一类别内部样本的连续相似度排序仍可能受到结构差异、字段差异和局部对齐置信度影响。
+
+另一方面，FuncEvalGMN 的连续得分同时反映功能一致性和结构相似性。对于功能一致但结构差异较大的 SQL，例如子查询改写为 JOIN、连接顺序变化或聚合表达方式不同，模型可能仍能将其判为正样本，但相似度分数不会像结构完全一致的样本那样高。相反，对于结构高度相似但存在边界条件错误、过滤条件差异或分组粒度变化的负样本，模型可能给出中等相似度。这种“保守但可分”的打分方式有利于降低假阳性风险，却可能降低与二值标签之间的秩相关性。
+
+匹配类指标中，RelPM 整体优于 CrystalBLEU、CodeBLEU 和 ASTPM，说明从逻辑执行计划角度进行结构匹配，确实比纯文本或纯语法树匹配更适合 SQL 功能一致性判断。然而，RelPM 依赖人工规则和局部递归匹配，难以覆盖复杂等价改写和跨域结构变化，因此总体性能仍低于 FuncEvalGMN。
+
+预训练模型类方法能够捕捉一定代码语义，但通常以线性 token 序列或拼接输入为主，缺少对 SQL 关系算子、字段流和跨图对齐关系的显式建模。因此，在复杂结构和跨域数据集上表现不够稳定。大语言模型评估方法具有较强语义判断能力，但可能受到提示词、上下文长度、模型版本和数据隐私等因素影响。在大规模离线评测中，直接依赖大语言模型作为裁判还会带来成本、复现性和可解释性问题。
+
+形式化验证方法 SPES 在理论上具有较强严谨性，但受 SQL 关键词覆盖、方言差异和符号化复杂度限制，在开放场景中的适用范围有限。执行类 Test Suite Accuracy 在数据库可用且测试覆盖充分时仍具有很强竞争力，但其误判主要来自测试数据覆盖不足。FuncEvalGMN 则试图在二者之间提供一种折中方案：不依赖真实数据库执行，同时利用 SQL 逻辑结构和学习式跨图匹配提升功能一致性判断能力。
+
+\section{跨域泛化分析}
+\label{sec:ch6_generalization}
+
+跨域泛化是评估器能否用于实际场景的关键。真实应用中的数据库模式、字段命名、查询结构和业务约束往往与训练数据存在差异。若评估器只能在单一公开数据集上表现良好，而无法迁移到其他 SQL 分布，则其应用价值有限。因此，本文通过 BIRD-pair、Spider-DK-pair 和 WikiSQL-pair 三类跨域测试集考察模型泛化能力。
+
+从结构分布看，BIRD-pair dev 中 WHERE 和 JOIN 占比较高，说明该数据集包含更多过滤条件、多表连接和真实业务场景下的复杂查询；Spider-DK-pair dev 主要体现领域知识扰动和语义表达偏移；WikiSQL-pair dev 则以简单单表查询为主。这三类数据集分别代表复杂真实场景、语义扰动场景和简单表格查询场景，能够从不同角度检验评估器的迁移能力。
+
+FuncEvalGMN 在 WikiSQL-pair dev 上取得最高 AUC，说明当 SQL 结构较简单时，基于逻辑执行计划的图匹配能够非常稳定地识别功能一致性。在 Spider-DK-pair dev 上，模型同样保持较高 AUC，说明其并不完全依赖自然语言问题表述，而是能够从 SQL 结构本身捕捉语义差异。BIRD-pair dev 上的提升幅度较小，但由于该数据集更接近真实业务场景且 SQL 结构更复杂，能够在不执行 SQL 的前提下接近甚至略优于 Test Suite Accuracy，本身已经说明本文方法具有较强跨域潜力。
+
+需要强调的是，跨域泛化并不意味着模型可以在任意 SQL 方言、任意数据库系统和任意复杂查询上无条件保持稳定性能。本文方法的泛化性主要体现在三个层面。第一，模型不绑定特定 SQL 生成器，可以用于评估不同大语言模型或代码生成模型生成的 SQL。第二，模型不依赖具体数据库实例数据，而是基于 schema 和逻辑执行计划构图，因此具备迁移到新数据库领域的基础。第三，模型可以在通用数据集上预训练和微调后，再结合少量私域标注样本继续适配特定业务场景。其边界在于：输入 SQL 需要能够被解析为规范化逻辑执行计划，且功能判断主要依赖 SQL 中显式体现的表、列、算子和结构关系。
+
+\section{关键结构分析}
+\label{sec:ch6_keyword_analysis}
+
+SQL 功能不一致的高发点往往集中在 JOIN、嵌套查询和 GROUP BY 三类结构。JOIN 涉及连接路径、连接条件和冗余连接；嵌套查询涉及子查询作用域、相关子查询和 IN/EXISTS 等语义；GROUP BY 则涉及分组粒度、聚合函数、HAVING 与 WHERE 的作用位置等问题。因此，仅报告总体 AUC 不足以说明评估器是否真正理解 SQL 结构语义，需要进一步进行关键结构分层分析。
+
+图 \ref{fig:keyword_performance} 汇总了 JOIN、嵌套查询和 GROUP BY 三类结构上的 AUC 对比。总体来看，FuncEvalGMN 在 JOIN 类查询上表现尤为突出。JOIN 相关错误往往体现为额外连接、连接条件错误、连接键遗漏或连接路径偏差，这些差异在逻辑执行计划和字段数据流中具有明确结构表现。FuncEvalGMN 通过 RelNode 图和跨图注意力机制，能够显式感知额外 JOIN 节点、连接键路径变化和字段依赖差异，因此在 JOIN 类查询上更具优势。
+
+\begin{figure*}[ht]
+    \centering
+    \begin{minipage}{0.324\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{pic/join.pdf}
+        \subcaption{JOIN 查询}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.324\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{pic/nested.pdf}
+        \subcaption{嵌套查询}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.324\textwidth}
+        \centering
+        \includegraphics[width=\textwidth]{pic/group by.pdf}
+        \subcaption{GROUP BY 查询}
+    \end{minipage}
+    \caption{关键结构子集上的 AUC 对比}
+   \label{fig:keyword_performance}
+\end{figure*}
+
+表 \ref{tab:performance_comparison} 给出了三类结构在 Spider-pair dev、BIRD-pair dev 与 Spider-DK-pair dev 上的详细对比。可以看到，FuncEvalGMN 在 JOIN 子集上的 AUC 在三套数据上均高于 Test Suite Accuracy。这一现象与本文方法的设计目标高度一致。相比之下，执行类指标在 JOIN 场景下容易受到测试数据分布影响。例如，当测试数据库满足外键引用完整性时，冗余 JOIN 可能不会改变执行结果，从而导致功能不同的 SQL 被误判为一致。这类假阳性并非简单增加少量测试样本就能彻底消除，因为它与数据库约束、数据分布和连接路径共同相关。对于工业场景而言，这类误判具有较高风险：错误 SQL 可能在测试数据上通过，但在真实数据变化后产生错误结果。FuncEvalGMN 能够从结构层面识别部分冗余 JOIN 或连接路径差异，因此在降低 JOIN 类假阳性方面具有重要价值。
+
+\begin{table*}[ht!]
+    \centering
+    \scriptsize
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{|l|l|ccc|ccc|ccc|}
+        \hline
+        \multirow{2}{*}{\textbf{Keywords}} & \multirow{2}{*}{\textbf{Methods}} & \multicolumn{9}{c|}{\textbf{Dataset}} \\
+        \cline{3-11}
+        & & \multicolumn{3}{c|}{\textbf{Spider-pair dev}} & \multicolumn{3}{c|}{\textbf{BIRD-pair dev}} & \multicolumn{3}{c|}{\textbf{Spider-DK-pair dev}} \\
+        \cline{3-11}
+        & & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} \\
+        \hline
+        \multirow{2}{*}{Join Queries} & FuncEvalGMN & \textbf{0.9580} &  0.7782 &  0.7782 & \textbf{0.9289} &  0.7568 &  0.7568 & \textbf{0.9589} & 0.8259 & 0.8259 \\
+                                      & Test Suite & 0.9414 & \textbf{0.9114} & \textbf{0.9114} & 0.9139 & \textbf{0.8824} & \textbf{0.8824} & 0.9270 & \textbf{0.9027} & \textbf{0.9027} \\
+        \hline
+        \multirow{2}{*}{Nested Queries} & FuncEvalGMN & \textbf{0.9662} & 0.8169 & 0.8169 & 0.8912 & 0.6564 & 0.6564 & 0.9493 & 0.7366 & 0.7366 \\
+                                        & Test Suite & 0.9586 & \textbf{0.9299} & \textbf{0.9299} & \textbf{0.9138} & \textbf{0.8946} & \textbf{0.8946} & \textbf{0.9500} & \textbf{0.9318} & \textbf{0.9318} \\
+        \hline
+        \multirow{2}{*}{Group By Queries} & FuncEvalGMN & \textbf{0.9740} & 0.8427 & 0.8427 & 0.6463 & 0.4549 & 0.4549 & \textbf{0.9791} & 0.8647 & 0.8647 \\
+                                          & Test Suite & 0.9640 & \textbf{0.9365} & \textbf{0.9365} & \textbf{0.8333} & \textbf{0.7943} & \textbf{0.7943} & 0.9407 & \textbf{0.9044} & \textbf{0.9044} \\
+        \hline
+    \end{tabular}
+    }
+ \caption{关键结构子集上的性能对比}
+    \label{tab:performance_comparison}
+\end{table*}
+
+在嵌套查询和 GROUP BY 查询上，Test Suite Accuracy 的排序相关指标通常更高，说明当测试数据库覆盖充分时，执行结果对某些语义差异仍非常敏感。尤其对于聚合结果、分组粒度和边界条件等问题，真实执行可以直接反映结果差异。然而，BIRD-pair dev 上 GROUP BY 子集对 FuncEvalGMN 更具挑战性，表明在复杂业务数据和真实字段语义下，仅依赖结构和字段流仍可能不足。部分 GROUP BY 错误依赖列值分布、重复行语义、NULL 处理或隐式类型转换，这些信息未必能从 SQL 结构中完全恢复。因此，该结果也揭示了本文方法的边界：未来需要进一步引入 schema 类型、主外键约束、列值域摘要和更丰富的 hard case 训练样本，以增强模型对复杂聚合语义的识别能力。
+
+\section{难度分层分析}
+\label{sec:ch6_difficulty}
+
+难度分层分析用于检验模型在不同 SQL 复杂度下的稳定性。一般而言，Easy 查询通常结构简单、涉及表数较少；Medium 查询开始包含更多过滤、排序或简单聚合；Hard 和 Extra Hard 查询则更可能包含多表 JOIN、嵌套查询、复杂聚合和集合操作。随着难度提升，SQL 的等价改写空间扩大，功能一致性判断也更加困难。
+
+表 \ref{tab:difficulty_comparison} 显示，在 Spider-pair dev 上，FuncEvalGMN 在不同难度层均保持较高 AUC，说明在同分布跨数据库场景下，模型能够较稳定地学习 SQL 结构语义匹配规律。特别是在 Easy 和 Medium 层，模型表现较为稳定，说明 RelNode 图表示和跨图匹配机制能够有效处理常见查询结构。
+
+\begin{table*}[ht]
+    \centering
+    \scriptsize
+    \resizebox{\textwidth}{!}{
+    \begin{tabular}{|l|l|ccc|ccc|ccc|}
+        \hline
+        \multirow{2}{*}{\textbf{Query Difficulty}} & \multirow{2}{*}{\textbf{Methods}} & \multicolumn{9}{c|}{\textbf{Dataset}} \\
+        \cline{3-11}
+        & & \multicolumn{3}{c|}{\textbf{Spider-pair dev}} & \multicolumn{3}{c|}{\textbf{BIRD-pair dev}} & \multicolumn{3}{c|}{\textbf{Spider-DK-pair dev}} \\
+        \cline{3-11}
+        & & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} \\
+        \hline
+        \multirow{2}{*}{Easy} & FuncEvalGMN & \textbf{0.9908} & \textbf{0.9291} & \textbf{0.9291} & 0.9371 & 0.7745 & 0.7745 & \textbf{0.9921} & \textbf{0.9227} & \textbf{0.9227} \\
+                              & Test Suite & 0.9712 & 0.9093 & 0.9093 & \textbf{0.9381} & \textbf{0.9093} & \textbf{0.9093} & 0.9406 & 0.9051 & 0.9051 \\
+        \hline
+        \multirow{2}{*}{Medium} & FuncEvalGMN & \textbf{0.9767} & 0.8621 & 0.8621 & \textbf{0.9218} & 0.7010 & 0.7010 & \textbf{0.9898} & \textbf{0.9200} & \textbf{0.9200} \\
+                                & Test Suite & 0.9554 & \textbf{0.9113} & \textbf{0.9113} & 0.8806 & \textbf{0.8513} & \textbf{0.8513} & 0.9183 & 0.8762 & 0.8762 \\
+        \hline
+        \multirow{2}{*}{Hard} & FuncEvalGMN & \textbf{0.9730} & 0.8260 & 0.8260 & 0.6810 & 0.5159 & 0.5159 & 0.9490 & 0.7768 & 0.7768 \\
+                              & Test Suite & 0.9715 & \textbf{0.9533} & \textbf{0.9533} & \textbf{0.8871} & \textbf{0.8643} & \textbf{0.8643} & \textbf{0.9643} & \textbf{0.9503} & \textbf{0.9503} \\
+        \hline
+        \multirow{2}{*}{Extra Hard} & FuncEvalGMN & \textbf{0.9517} & 0.7425 & 0.7425 & - & - & - & \textbf{0.9348} & 0.7249 & 0.7249 \\
+                                    & Test Suite & 0.9494 & \textbf{0.9317} & \textbf{0.9317} & - & - & - & 0.8910 & \textbf{0.8667} & \textbf{0.8667} \\
+        \hline
+    \end{tabular}
+    }
+    \caption{不同难度层上的性能对比}
+    \label{tab:difficulty_comparison}
+\end{table*}
+
+在 Hard 和 Extra Hard 层，FuncEvalGMN 的 AUC 仍保持较高，但 Kendall-Tau 和 Spearman R 相对 Test Suite Accuracy 更低。这与前文关于 AUC 和排序相关指标差异的分析一致。复杂查询中可能存在大量功能一致但结构差异显著的写法，FuncEvalGMN 可以将其大体归入正确类别，但连续相似度分数会受到结构差异影响而产生波动。因此，在复杂查询上，高 AUC 说明模型仍能完成二分类判别；相关性下降则说明连续分数的校准难度增加。
+
+BIRD-pair dev 的 Hard 层下降较明显，进一步说明真实复杂数据集中的查询不仅结构复杂，而且更依赖领域值、字段类型和业务语义。对于这类样本，执行类方法在测试覆盖充分时仍具有天然优势，因为其直接比较查询输出；而本文方法不访问真实数据，因此对数据值分布相关错误的识别能力有限。这一结果并不削弱本文方法价值，而是明确了方法适用边界：FuncEvalGMN 更擅长识别 SQL 结构语义层面的功能差异，尤其适合无数据库依赖条件下的大规模离线评估；对于强依赖真实数据分布的错误，仍需要与执行验证或人工复核结合使用。
+
+\section{消融实验分析}
+\label{sec:ch6_ablation}
+
+消融实验用于验证本文方法各组件的必要性。表 \ref{tab:ablation_studies} 展示了从 AST 图匹配到 RelNode 图匹配、再到逻辑流与数据流、位置编码和 GraphCL 预训练的逐步效果。
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.2}
+\resizebox{0.7\columnwidth}{!}{
+\begin{tabular}{lll}
+\toprule
+\textbf{Type} & \textbf{Method} & \textbf{AUC Score} \\
+\midrule
+\textbf{GMN}
+& (0): ASTGM  & 0.9205  \\
+& (1): \textit{RelNodeGM} & 0.9514  \\
+& (2): (1) + logic + data & 0.9565  \\
+& (3): (2) + separated PE & 0.9560  \\
+& (4): (2) + global PE & 0.9707  \\
+& (5): (4) + graphCL & \textbf{0.9750}  \\
+\midrule
+\textbf{Other GMNNs}
+& (5): (2) + MGMN & 0.8839 \\
+& (6): (2) + EGSC & 0.9127 \\
+& (7): (2) + ERIC & 0.9303 \\
+\bottomrule
+\end{tabular}
+}
+\caption{模型组件消融实验结果}
+\label{tab:ablation_studies}
+\end{table}
+
+首先，从 ASTGM 到 RelNodeGM 的性能提升说明，逻辑执行计划比纯语法树更适合作为 SQL 功能一致性评估的结构载体。AST 更接近 SQL 表面语法，容易受到书写形式、子句顺序和局部结构变化影响；RelNode 则通过查询优化和规范化过程，将 SQL 转换为更贴近关系代数语义的执行结构，使得语法不同但功能相近的查询更可能具有相似表示。
+
+其次，在 RelNode 基础上加入逻辑流和数据流能够进一步提升性能，说明单纯的树状算子层级不足以表达 SQL 的完整语义。SQL 查询不仅包含算子之间的父子关系，还包含字段在不同子句之间的传递路径，以及选择、投影、连接和聚合之间的逻辑依赖。逻辑流和数据流边能够帮助模型捕捉这些关系，从而提升对连接条件、过滤条件和字段使用差异的敏感性。
+
+再次，Separated PE 收益有限，而 Global PE 带来明显提升。这说明仅在两张图内部独立计算位置编码，难以形成稳定的跨图对齐坐标系；而 Global PE 通过连接两图中的根节点和关键匹配节点构造合并图，使两条 SQL 的潜在对应结构处于共享位置空间中，从而为跨图注意力提供更强归纳偏置。该结果证明，SQL 功能一致性评估不仅需要图内结构表示，也需要跨图对齐机制。
+
+最后，GraphCL 预训练进一步提升 AUC，说明图对比学习有助于增强模型对结构扰动的鲁棒性。在标注数据有限且跨域分布变化明显的场景中，预训练能够帮助模型学习更稳定的 SQL 图表示，降低对特定训练样本和特定数据库模式的依赖。
+
+图 \ref{fig:auc_trends} 的训练曲线进一步印证了上述结论。Global PE 和 GraphCL 不仅提升最终性能，也使训练过程更加平稳，说明跨图结构归纳偏置和预训练策略对模型收敛和泛化均有积极作用。
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{pic/auc trend.png}
+    \caption{不同模型变体的 AUC 训练趋势}
+    \label{fig:auc_trends}
+\end{figure*}
+
+\section{生成模型评估分析}
+\label{sec:ch6_codelm_eval}
+
+除判断单个 SQL 查询对是否功能一致外，评估器还可以用于比较不同 SQL 生成模型的整体输出质量。在工业迭代中，这类能力具有重要意义：系统往往需要频繁比较不同大语言模型、提示模板、后处理规则或微调版本，如果每次都依赖真实数据库执行和测试套件维护，将带来较高成本。
+
+图 \ref{fig:codelm_eval} 展示了在 Spider 数据上，使用 FuncEvalGMN、Test Suite Accuracy 和 Execution Accuracy 对不同代码生成模型输出进行评估的结果。总体趋势表明，FuncEvalGMN 能够给出与执行类指标大体一致的模型质量排序，说明其连续相似度分数可以作为离线模型比较的参考信号。
+
+需要指出的是，FuncEvalGMN 的原始输出是图级距离或相似度分数，而不是执行准确率本身。因此，将其与 Execution Accuracy 或 Test Suite Accuracy 放在同一坐标系下比较时，需要进行归一化处理。该分数更适合理解为“结构语义一致性评分”，而不是严格的执行正确率估计。其优势在于评估过程不需要维护真实数据库和测试套件，且能够通过 Attention Map 进一步定位预测 SQL 与参考 SQL 的结构差异。这对于模型回归测试、错误归因和私域数据集持续迭代具有实际价值。
+
+\begin{figure*}[t]
+    \centering
+    \includegraphics[width=0.75\linewidth]{pic/codelm.png}
+    \caption{不同 SQL 生成模型的评估结果}
+    \label{fig:codelm_eval}
+\end{figure*}
+
+\section{执行类指标假阳性分析}
+\label{sec:ch6_case_testsuite_fp}
+
+执行类指标的核心假设是：如果预测 SQL 与参考 SQL 在测试数据库上的输出一致，则二者功能一致。然而，该假设成立的前提是测试数据库能够覆盖足够多的区分性数据分布。在实际场景中，这一前提往往难以完全满足，因此 Test Suite Accuracy 仍可能出现假阳性或假阴性。
+
+\noindent\textbf{冗余 JOIN 导致的假阳性。}
+图 \ref{fig:join_false_positive} 展示了一个典型假阳性案例。预测 SQL 引入了额外 JOIN，但由于测试数据库满足外键引用完整性，\texttt{Documents} 表中的 \texttt{template\_id} 均能在 \texttt{Templates} 表中找到对应记录，因此两条 SQL 在测试数据上的输出相同。执行类指标据此将预测 SQL 判为正确。然而，从查询语义看，两条 SQL 的计数对象并不完全相同：参考 SQL 直接统计 \texttt{Documents} 中出现的 \texttt{template\_id}，预测 SQL 则统计能够与 \texttt{Templates} 成功连接的记录。当真实数据中存在孤立外键、脏数据或约束不满足情况时，两者输出将发生差异。
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.85\linewidth]{pic/join_false_positive.pdf}
+    \caption{冗余 JOIN 导致的假阳性示例}
+    \label{fig:join_false_positive}
+\end{figure}
+
+该案例说明，执行一致并不一定等于功能一致。尤其在真实工业数据库中，数据质量、约束执行和业务规则可能随时间变化，测试数据库中的外键完整性并不能保证未来所有数据状态下仍然一致。因此，冗余 JOIN 类错误是执行评估中较典型且较危险的假阳性来源。
+
+\noindent\textbf{分组粒度与过滤范围导致的假阳性。}
+图 \ref{fig:testsuite_fp_case1} 和图 \ref{fig:testsuite_fp_case2} 展示了另外两类假阳性案例。其共同特点是，两条 SQL 在当前测试数据库上输出一致，但在更一般的数据分布下并不一致。例如，分组字段的增加或减少可能在当前数据中不改变聚合结果，但当同一实体跨多个分组值出现时，查询结果将发生变化；过滤范围的细微差异也可能在当前测试数据中未被触发，但在边界数据出现时产生不同输出。
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{pic/false_positive_case_1.pdf}
+  \caption{Test Suite Accuracy 假阳性示例（一）}
+  \label{fig:testsuite_fp_case1}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{pic/false_positive_case_2.pdf}
+  \caption{Test Suite Accuracy 假阳性示例（二）}
+  \label{fig:testsuite_fp_case2}
+\end{figure}
+
+这些案例进一步说明，Test Suite Accuracy 的有效性取决于测试数据能否覆盖触发差异的关键场景。对于结构性错误，FuncEvalGMN 可以从逻辑执行计划和字段流路径中直接观察到额外 JOIN、分组字段变化或过滤条件差异，因此有机会在不执行 SQL 的条件下降低此类假阳性风险。
+
+\section{执行类指标假阴性分析}
+\label{sec:ch6_case_testsuite_fn}
+
+除假阳性外，执行类指标也可能产生假阴性。图 \ref{fig:testsuite_fn} 展示了一个典型例子：在测试套件增强过程中，随机生成或扰动的数据可能引入不符合真实业务语义的离群值。例如，年份列可能出现异常格式或不合理取值，使得两条原本在正常数据分布下功能一致的 SQL 查询产生不同执行结果，从而被错误判为不一致。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{pic/false negatives-ts.pdf}
+    \caption{Test Suite Accuracy 假阴性示例}
+    \label{fig:testsuite_fn}
+\end{figure}
+
+这类假阴性反映出执行类方法对测试数据分布的双重依赖。一方面，测试数据需要足够丰富，才能暴露语义差异；另一方面，测试数据又不能过度偏离真实业务约束，否则可能引入不真实的错误信号。对于工业数据库而言，这一矛盾更加突出：真实数据分布难以完整复刻，而随机增强数据又可能破坏领域约束。因此，执行类指标虽然直观有效，但并非没有误判风险。
+
+\section{评估器误判分析}
+\label{sec:ch6_case_model_errors}
+
+FuncEvalGMN 通过结构语义建模降低了部分执行类指标的误判，但作为学习式评估器，它自身也存在适用边界。分析模型误判有助于明确未来改进方向。
+
+\noindent\textbf{schema 类型信息不足导致的假阳性。}
+图 \ref{fig:funcevalgmn_fp} 展示了评估器可能出现的假阳性。当预测 SQL 中包含额外类型转换，例如将字段 \texttt{CAST} 为 \texttt{DOUBLE} 时，如果模型缺少字段原始类型、数值范围和数据库类型转换规则等信息，就可能将其视为不影响语义的局部结构变化，从而给出偏高一致性分数。然而在实际数据库系统中，类型转换可能改变比较、排序、聚合或边界行为，导致查询结果发生变化。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{pic/false positive.pdf}
+    \caption{FuncEvalGMN 假阳性示例}
+    \label{fig:funcevalgmn_fp}
+\end{figure}
+
+该案例表明，RelNode 结构和字段名信息虽然能够表达大部分逻辑执行关系，但对于类型语义、隐式转换和数据库方言细节仍存在不足。未来可引入 schema 类型、主外键约束、列值域摘要和数据库系统方言规则，以进一步降低此类假阳性。
+
+\noindent\textbf{hard positive 样本不足导致的假阴性。}
+图 \ref{fig:funcevalgmn_fn} 展示了评估器可能出现的假阴性。例如，在整数域上，条件 \texttt{> 2} 与 \texttt{>= 3} 可能功能一致；但如果训练集中缺少类似边界条件改写样本，模型可能仅根据比较符号差异将其判为不一致。该案例说明，学习式评估器不仅需要结构表示，还需要足够丰富的 hard positive 和 hard negative 样本来学习细粒度一致性关系。
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.5\linewidth]{pic/false negative.pdf}
+    \caption{FuncEvalGMN 假阴性示例}
+    \label{fig:funcevalgmn_fn}
+\end{figure}
+
+因此，未来数据构建可以进一步引入系统化等价改写、边界条件扰动、类型转换扰动、NULL 语义扰动和聚合粒度扰动，以增强模型对复杂语义一致关系的识别能力。
+
+\section{综合讨论}
+\label{sec:ch6_discussion}
+
+综合表 \ref{tab:results}、表 \ref{tab:performance_comparison}、表 \ref{tab:difficulty_comparison} 以及多个误判案例，可以得到以下结论。
+
+第一，FuncEvalGMN 的主要优势体现在无数据库依赖条件下的高 AUC 和较低假阳性潜力。AUC 高说明模型能够有效区分功能一致与不一致 SQL；误判案例则说明模型可以从结构层面识别部分 Test Suite Accuracy 难以发现的冗余 JOIN、分组粒度差异和过滤范围差异。这一优势在工业环境中尤为重要，因为错误 SQL 被误判为正确往往比正确 SQL 被误判为错误更具风险。
+
+第二，AUC 高但排序相关性指标相对较低，是由任务属性和指标差异共同导致的。SQL 功能一致性标签是二值标签，而 FuncEvalGMN 输出连续相似度。模型在判别正负样本时可以取得较好分离效果，但连续分数还会受到结构差异程度和跨图对齐置信度影响。因此，AUC 更能反映评估器作为二分类判别器的核心能力，而 Kendall-Tau 和 Spearman R 则反映分数排序和校准质量。本文结果说明 FuncEvalGMN 已具备较强判别能力，但连续相似度校准仍有进一步提升空间。
+
+第三，不同数据集上的结果共同体现了方法泛化性。WikiSQL 结构简单，模型取得极高 AUC，说明其能够适应简单表格查询；Spider-pair 数据集和 Spider-DK 数据集是高质量公开基准，模型在同分布跨数据库和领域扰动场景下保持优势，说明其并非只记忆训练模板；BIRD 更接近真实复杂业务场景，模型即使只是相较 Test Suite Accuracy 小幅领先，也具有实际意义，因为其不依赖真实数据库执行，却能达到与执行类指标相当的判别能力。
+
+第四，本文方法并非没有边界。对于强依赖真实数据分布、字段类型、NULL 语义、隐含业务规则或数据库方言的错误，FuncEvalGMN 仍可能判断不足。因此，本文方法更适合作为执行类评估、形式化验证和人工复核的补充，而不是完全替代。在数据敏感、测试数据库难以维护、模型需要快速迭代和需要结构化错误定位的场景下，本文方法能够提供一种低成本、安全性较高且具有可解释性的评估方案。
+
+\section{本章小结}
+\label{sec:ch6_summary}
+
+本章从总体性能、跨域泛化、关键结构、难度分层、消融实验、生成模型评估和误判案例等角度，对 FuncEvalGMN 的有效性进行了系统分析。实验结果表明，FuncEvalGMN 在 Spider-pair dev、BIRD-pair dev、Spider-DK-pair dev 和 WikiSQL-pair dev 上均取得较强 AUC，说明其能够在无数据库依赖的评估推理条件下，有效区分功能一致与功能不一致的 SQL 查询对。
+
+本章进一步分析了 AUC 与 Spearman R、Kendall-Tau 等排序相关性指标之间的差异。AUC 主要反映正负样本的整体可分性，而排序相关性指标更关注连续相似度分数与二值标签之间的细粒度排序一致性。FuncEvalGMN 出现 AUC 较高但排序相关性指标相对较低的现象，说明模型已经具备较强判别能力，但连续相似度分数仍存在校准空间。后续可通过排序损失、分数校准和 hard case 数据增强进一步提升分数质量。
+
+关键结构分析表明，FuncEvalGMN 在 JOIN 类查询上表现突出，能够识别部分执行类指标因外键约束或测试数据覆盖不足而遗漏的结构差异。在嵌套查询和 GROUP BY 查询上，执行类指标在测试覆盖充分时仍具有优势，而 FuncEvalGMN 在复杂数据集上仍存在改进空间。消融实验表明，RelNode 表示、逻辑流与数据流、全局位置编码和图对比学习均对模型性能有积极贡献，验证了本文方法设计的必要性。
+
+通过误判案例分析，本章进一步说明了 Test Suite Accuracy 的典型假阳性和假阴性来源，也总结了 FuncEvalGMN 在 schema 类型信息不足和 hard positive 样本覆盖不足时可能产生的误判。总体来看，本文方法的价值在于为 Text-to-SQL 评估提供一种低成本、低数据暴露风险、可跨域迁移且具有结构可解释性的补充方案，尤其适用于数据敏感、测试数据库难以维护和模型需要快速离线迭代的工业场景。下一章将进一步总结本文工作，并讨论方法局限与未来改进方向。

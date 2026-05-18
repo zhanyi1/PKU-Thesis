@@ -1,0 +1,364 @@
+
+\chapter{基于逻辑执行计划的SQL结构化表示与规则匹配方法}
+\label{chap:method_relnode_relpm}
+
+本章围绕“如何在不依赖真实数据库数据的情况下刻画SQL的功能语义并进行可比较的结构化表示”展开。
+首先介绍将SQL从句法空间映射到逻辑执行计划空间的基本流程，给出关系算子树（Relational Operator Tree, ROT）与规范化逻辑计划（RelNode）的定义与构建方式；
+随后阐述如何在RelNode基础上构建面向语义评估的异构图表示（包含算子层级、逻辑流与数据流三类边）；
+最后给出一个无需训练的规则匹配基线：RelNode Partial Matching（RelPM），并详细说明其节点匹配、子树打分与整体相似度计算方法。
+本章内容为后续学习式图相似度建模提供结构表示与可解释基线。
+
+\section{问题定义与总体思路}
+\label{sec:ch3_problem}
+
+\subsection{SQL功能等价性与评估目标}
+
+
+给定同一数据库模式（schema）下的两条SQL查询 $Q_1$ 与 $Q_2$，若在所有满足schema约束的数据库实例上，其执行输出保持一致，则称二者在该语义下功能等价。
+在Text-to-SQL评估中，通常将参考SQL $Q^\star$ 与模型生成SQL $\hat{Q}$ 进行比较，评估目标可表述为判定函数
+\[
+f(Q^\star,\hat{Q}) \in \{0,1\},
+\]
+其中 $1$ 表示功能等价，$0$ 表示功能不等价；或者输出连续得分 $s(Q^\star,\hat{Q})\in\mathbb{R}$ 以刻画一致性程度。
+
+与匹配类评估不同，功能等价性不要求二者句法一致；与执行类评估不同，本章关注在缺少真实数据实例时仍可刻画语义差异的结构化方法。
+核心思想是利用数据库系统的解析与优化能力，将SQL映射为逻辑执行计划，使得“语义相近的查询”在执行计划层面更容易呈现相似结构。
+这一路线与“用结构化表示替代纯文本比较”在代码评估领域的观点一致：仅将代码视为自然语言序列会忽略其复杂结构与语义约束 \citep{ren2020codebleu,eghbali2022crystalbleu}；
+而图表示能够在保留关键信息的同时抽象句法细节 \citep{mi2023graph,allamanis2018learning,wang2020detecting}。
+
+\subsection{从句法到语义：AST与逻辑计划的差异}
+\label{sec:ch3_ast_plan}
+
+抽象语法树（AST）以语法产生式为核心组织结构，能够准确描述SQL的句法构成，但其结构随写法显著变化。
+SQL存在大量等价变形（如谓词下推、连接重排、子查询改写等），这些变形往往导致AST结构差异较大，从而不利于“语义相似性”比较。
+
+逻辑执行计划（logical plan）则从关系代数算子组合与依赖关系角度刻画查询，能够显式表达“先读取、再连接、再过滤/聚合/投影”等逻辑步骤。
+在查询优化器作用下，不同写法的等价SQL常会被规范化为结构更一致的逻辑计划（例如谓词下推会将外层过滤拆解，并下推到更低层的读取或连接节点），使得逻辑计划在一定程度上具有“等价写法不敏感”的性质。
+因此，基于逻辑计划构建语义表示，是降低匹配类评估假阴性的关键切入点。图\ref{fig:RelNode_compare}给出了AST与RelNode对同一SQL的表示差异：AST主要反映句法层级；RelNode从执行角度组织算子，并可进一步引入逻辑流与数据流，使表示更贴近语义比较任务。
+
+\begin{figure}[t]
+\vspace{-4mm}
+    \centering
+    \includegraphics[width=\linewidth]{pic/ast_RelNode.pdf}
+    \caption{SQL的两类结构化表示：AST（左）与RelNode（右）。AST主要刻画句法结构；RelNode以逻辑执行计划组织关系算子，蕴含更丰富的执行语义信息。示意中橙色边表示逻辑流（子句层面的逻辑顺序），绿色边表示数据流（字段在不同子句/算子间的引用与传递）。}
+    \label{fig:RelNode_compare}
+    \vspace{-4mm}
+\end{figure}
+
+\section{关系算子树（ROT）与RelNode逻辑执行计划}
+\label{sec:ch3_rot_relnode}
+
+\subsection{关系代数视角下的ROT}
+\label{sec:ch3_rot}
+
+关系算子树（Relational Operator Tree, ROT）以树结构组织关系代数算子，刻画查询的逻辑执行流程 \citep{cyganiak2005relational}。
+典型算子包括：
+\begin{itemize}
+    \item \textbf{TableScan}：读取基表或视图；
+    \item \textbf{Filter}：选择（selection），对应谓词过滤；
+    \item \textbf{Project}：投影（projection），对应字段选择与表达式计算；
+    \item \textbf{Join}：连接（join），包含不同连接类型与连接条件；
+    \item \textbf{Aggregate}：聚合（aggregation），对应GROUP BY与聚合函数；
+    \item \textbf{Sort} 与 \textbf{Limit}：排序与限制返回行数；
+    \item 以及集合运算（Union/Intersect/Except）与子查询相关算子等。
+\end{itemize}
+ROT通过父子关系表达算子依赖：父节点的输入通常来自子节点的输出，形成自底向上的执行语义。
+ROT的优势在于其更贴近执行语义：许多“句法差异”在逻辑层面对应同一类算子组合与依赖结构。
+例如，将外层WHERE条件下推到子查询内部属于谓词下推（predicate pushdown），在ROT中体现为Filter节点从高层移动到更低层算子之上，从而改变树结构但不改变语义。
+基于ROT比较查询，能够比基于AST更直接地反映执行逻辑差异。
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=\linewidth]{pic/calcite_sql.jpg}
+    \caption{谓词下推示例：两条SQL在句法结构上不同，但在优化器等价变换后可呈现一致的执行语义。}
+    \label{fig:pred_push_sql}
+\end{figure}
+
+
+\begin{figure}[!htbp]
+    \centering
+    \includegraphics[width=1\linewidth]{pic/calcite.png}
+    \caption{对应SQL的RelNode结构图：谓词下推使功能等价的查询在逻辑计划层面保持一致。}
+    \label{fig:pred_push_relnode}
+\end{figure}
+
+
+\subsection{Apache Calcite与规范化RelNode}
+\label{sec:ch3_calcite}
+
+Apache Calcite 是通用查询解析与优化框架，可将SQL解析为关系代数表达式并生成逻辑计划 \citep{begoli2018apache}。
+在生成逻辑计划过程中，优化器会应用一系列等价变换规则，例如：
+\begin{itemize}
+    \item \textbf{Predicate Pushdown}（谓词下推）：将过滤条件下推到更早阶段以减少中间结果；
+    \item \textbf{Constant Folding}（常量折叠）：化简可在编译期确定的表达式；
+    \item \textbf{Column Pruning}（列裁剪）：仅保留后续真正需要的列；
+    \item \textbf{Operator Reordering}（算子重排）：在语义等价前提下调整算子顺序以降低代价；
+    \item \textbf{Redundant Clause Elimination}（冗余消除）：移除对结果无影响的冗余结构。
+\end{itemize}
+
+在Calcite中，逻辑计划接口通常以 \texttt{RelNode} 表示。由于优化器提供规范化能力，RelNode在一定程度上能“揭示不同句法之下的相似逻辑模式”。
+例如，两个功能等价的SQL在经过谓词下推与算子重排后可能获得相同或高度相似的RelNode结构，从而减少“同义异写法”对评估的干扰。
+
+\subsection{RelNode规范化的等价变换能力：以谓词下推为例}
+\label{sec:ch3_equiv}
+
+逻辑计划表示能缓解句法差异的重要原因在于查询优化器会进行等价变换，使不同写法收敛到更统一的计划结构。
+这里以谓词下推（Predicate Pushdown）为例说明其作用机制 \citep{begoli2018apache}。谓词下推指将外层查询块的过滤条件拆解并下推到更底层、与之相关的读取或连接子查询中，从而更早过滤数据、提升索引利用率并减少中间结果规模。
+在逻辑计划层面，这对应将Filter节点移动到更接近TableScan的位置（或将过滤条件拆分后分别附着到不同输入分支）。
+
+图\ref{fig:pred_push_sql}--图\ref{fig:pred_push_relnode}展示了谓词下推的典型示例：首先对三表进行 $\theta$-join，然后在外层WHERE中过滤 \texttt{pets.pettype='dog'} 与 \texttt{student.sex='F'}；
+优化后可将两个条件分别下推到 \texttt{pets} 与 \texttt{student} 的读取分支，在join之前完成过滤。
+尽管两条SQL的句法结构可能显著不同，但优化后的逻辑计划可保持一致或高度相似，从而在RelNode空间中更容易被识别为等价。
+
+该性质对评估的启示是：若使用规范化逻辑计划作为语义表示，则能够在一定程度上预先匹配部分等价改写，使评估更贴近功能等价，而非句法一致。
+
+
+\subsection{RelNode节点类型划分：Computing Nodes与Content Nodes}
+\label{sec:ch3_node_types}
+
+为便于在图结构上进行比较与匹配，可将RelNode中的节点划分为两类：
+\begin{enumerate}
+    \item \textbf{Computing Nodes（计算节点）}：可枚举的关系算子节点，代表执行操作类型（如TableScan/Join/Filter/Aggregate等），数量有限、类型离散，主要决定执行结构。
+    \item \textbf{Content Nodes（内容节点）}：代表算子的参数与操作数，包括表名、列名、常量值、函数名、排序方向等，种类开放且不可枚举，通常作为叶节点或附属节点出现，体现变量使用与约束条件。
+\end{enumerate}
+
+这种划分的动机在于：计算节点更适合用“类型匹配”表达结构一致性，而内容节点更适合用“字符串/符号一致性”表达实体是否正确使用。
+在Text-to-SQL中，列名与表名错误是常见语义错误来源；因此内容节点的表征与匹配对功能评估至关重要。
+
+\section{从RelNode到异构图表示：结构边、逻辑流与数据流}
+\label{sec:ch3_graph_construct}
+
+仅有RelNode树结构可表达算子层级，但在评估SQL语义时，仍需显式建模子句间的执行逻辑与字段在子句间的流转关系。
+因此，既有研究提出在RelNode基础上引入多类边，构造更丰富的异构程序图表示（见论文中AST与RelNode对比示意： \ref{sec:ch3_ast_plan}章节）。
+
+\subsection{图的基本定义}
+\label{sec:ch3_graph_def}
+
+将一条SQL查询表示为异构图
+\[
+\mathcal{G} = (\mathcal{V}, \mathcal{E}),
+\]
+其中节点集合 $\mathcal{V}$ 由计算节点与内容节点组成；
+边集合 $\mathcal{E}$ 由三类关系构成：
+\begin{itemize}
+    \item \textbf{RelNode边}（结构边）：来自逻辑计划树的父子连接，刻画算子层级与输入输出依赖；
+    \item \textbf{Logic边}（逻辑流）：刻画不同子句（FROM/WHERE/GROUP BY/HAVING/SELECT/
+    ORDER BY/LIMIT等）在逻辑执行层面的顺序与控制依赖；
+    \item \textbf{Data边}（数据流）：连接共享同一字段/表达式的节点，刻画字段在不同子句间的引用与传递路径。
+\end{itemize}
+
+三类边共同作用，使图能够同时表达“算子结构”“子句执行逻辑”“字段使用一致性”三类关键信息。
+这一思想与通用程序分析中将AST与语义边（数据流/控制依赖）融合构建程序图的路线相呼应 \citep{wang2020detecting,mi2023graph,allamanis2018learning}，
+但SQL缺少显式控制流，因此逻辑流与数据流的定义需结合SQL子句语义与逻辑计划结构进行专门设计。
+
+\subsection{Logic边：子句执行顺序的结构化表达}
+\label{sec:ch3_logic_edge}
+
+SQL的子句具有相对固定的逻辑语义顺序：FROM决定数据来源，WHERE进行过滤，GROUP BY/聚合形成分组结果，HAVING对分组过滤，SELECT进行投影输出，ORDER BY排序，LIMIT截断输出等。
+尽管不同数据库系统在优化后可能改变实际执行顺序，但从逻辑语义上，子句之间存在稳定的依赖关系。
+
+Logic边的构造目标是将这种依赖关系显式注入图结构。
+常见做法是在RelNode的高层节点附近（例如靠近根的第二层）连接代表子句功能的关键算子节点，使其形成逻辑序列关系。
+例如，将“FROM相关算子”连接到“WHERE相关Filter算子”，再连接到“SELECT相关Project算子”，以刻画主干逻辑流。
+Logic边通常以有向边表示，方向对应逻辑依赖或语义流程。
+
+\subsection{Data边：字段与变量使用的一致性约束}
+\label{sec:ch3_data_edge}
+
+SQL语义正确性高度依赖字段/表/常量的正确引用。Data边用于刻画字段在不同算子或子句中的共同出现与依赖关系。
+例如：
+\begin{itemize}
+    \item SELECT子句引用列 \texttt{A.x}，WHERE子句也对 \texttt{A.x} 施加条件，则两处内容节点可通过Data边连接；
+    \item JOIN条件 \texttt{A.id = B.id} 中的两个字段应与对应TableScan输出字段一致，可通过Data边链接字段节点与其来源表节点；
+    \item GROUP BY字段与聚合输出字段之间存在依赖关系，亦可通过Data边体现。
+\end{itemize}
+
+Data边本质上是SQL中“同名实体/同一schema元素的跨子句一致性”约束的图化表达。
+相比纯文本比较，Data边能够使模型或规则更直接捕捉“字段是否被一致、正确地引用”，从而对常见语义错误（如列用错、表用错）更敏感。
+
+\subsection{异构图构造流程总结}
+\label{sec:ch3_graph_pipeline}
+
+综上，将SQL转为异构图的流程可概括为：
+\begin{enumerate}
+    \item SQL解析：使用解析器将SQL解析为内部表示；
+    \item 逻辑计划生成：利用优化器（如Calcite）生成规范化逻辑计划RelNode \citep{begoli2018apache}；
+    \item 节点抽取：将RelNode算子映射为计算节点，并将其参数（表、列、常量、函数等）抽取为内容节点；
+    \item 结构边加入：按RelNode父子关系加入结构边；
+    \item 逻辑流边加入：依据子句语义与算子层级加入Logic边；
+    \item 数据流边加入：依据字段引用与来源关系加入Data边；
+    \item 得到最终异构图 $\mathcal{G}=(\mathcal{V},\mathcal{E})$。
+\end{enumerate}
+
+该异构图提供了一个兼顾结构与语义的表示空间，可为规则匹配或学习式图相似度建模提供输入基础。
+
+\section{RelNode Partial Matching（RelPM）规则匹配方法}
+\label{sec:ch3_relpm}
+
+本节给出RelNode Partial Matching（RelPM）方法。
+RelPM是一种无需训练的规则匹配算法，旨在在RelNode结构上计算两条SQL的相似度得分。
+其设计目标是：在一定程度上缓解“同义异写法”的影响，同时对关键结构差异保持敏感。
+RelPM将RelNode相似度计算分解为三部分：节点匹配（Node Matching）、子树打分（RelNode Scoring）以及整体相似度融合（Similarity Evaluation）。
+
+\subsection{节点属性比较：ROT Node Comparison}
+\label{sec:ch3_relpm_calc}
+
+最基础的比较操作是节点属性是否一致。设两个节点分别为 $node$ 与 $Node$，其核心属性用 $val(\cdot)$ 表示（例如算子类型、字段名、常量值等），则定义二值比较函数：
+\[
+\mathrm{Calc}(node,Node)=
+\begin{cases}
+1, & val(node)=val(Node),\\
+0, & \text{otherwise}.
+\end{cases}
+\]
+对应伪代码如算法\ref{al1}所示。
+
+\begin{algorithm}[H]
+\caption{ROT Node Comparison}
+\label{al1}
+\begin{algorithmic}[1]
+\Function{Calc}{$node$, $Node$}
+\If{$node.val == Node.val$}
+\State \Return 1
+\EndIf
+\State \Return 0
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+该比较函数简洁但可扩展：在具体实现中，$val(\cdot)$ 可包含更多属性（例如Join类型、聚合函数名、排序方向等），也可引入“弱一致性”规则（例如忽略大小写、忽略别名差异等），以适应不同SQL解析器输出。
+
+\subsection{节点匹配：递归子树相似度与参数}
+\label{sec:ch3_relpm_nodematch}
+
+RelPM将两棵RelNode树分别指定为源树 $S$ 与目标树 $T$。
+节点匹配的核心问题是：对源树中的每个节点，如何在目标树中找到最相似的候选节点，并给出匹配得分。
+直观地，若两个节点本身属性一致且其子树结构相似，则应获得更高匹配分。
+
+设源树中节点 $n$ 在目标树中的候选匹配节点集合大小为 $l$，记与候选节点 $n_j$ 的匹配得分为 $m^j$，
+则取最大得分作为最终匹配：
+\[
+m = \max\{m^j\}, \quad j\in\{1,\ldots,l\}.
+\]
+每个候选得分 $m^j$ 由节点自身一致性与子节点匹配得分共同决定：
+\[
+m^j = \alpha \cdot m_{\mathrm{self}}^j + (1-\alpha)\cdot \frac{1}{N}\sum_{i=1}^{N} m_{\mathrm{child}^{i}}^j, \quad \alpha\in(0,1),
+\]
+其中 $m_{\mathrm{self}}^j=\mathrm{Calc}(n,n_j)$；
+$m_{\mathrm{child}^i}^j$ 表示源节点第 $i$ 个子节点与目标候选节点子节点集合之间的最大递归匹配分（继续调用相同规则直至叶节点）。
+对应递归伪代码见算法\ref{al3}。
+
+\begin{algorithm}[H]
+\caption{Node Match}
+\label{al3}
+\begin{algorithmic}[1]
+\Procedure{NodeMatch}{$S$, $T$}
+\State $m_{root} \gets \Call{Calc}{S, T}$
+\If{$S$ or $T$ is a leaf node}
+\State \Return $m_{root}$
+\Else
+\State $scores \gets \text{an empty list}$
+\For{each child $s$ in $S.children$}
+\State $m \gets 0$
+\For{each child $t$ in $T.children$}
+    \State $m \gets \max(m, (\Call{NodeMatch}{s, t}))$
+\EndFor
+\State $scores$.add($m$)
+\EndFor
+ \State $m_{children} = \frac{\text{Sum}(scores)}{\text{Length}(scores)}$
+\State \Return $m_{root} * \alpha + (1-\alpha) * m_{children}$
+\EndIf
+\EndProcedure
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{参数 $\alpha$ 的作用与直觉解释：}
+如图\ref{fig:partial_match}所示，$\alpha$ 用于平衡“父节点一致性”与“子树一致性”的贡献。
+\begin{itemize}
+    \item 当 $\alpha$ 较大（如 $>0.5$）时，更强调父节点类型一致性；若父节点不匹配，则即使子树局部相似也难以获得高分。
+    \item 当 $\alpha$ 较小（如 $<0.5$）时，更强调子树匹配程度；即使父节点存在差异，只要子树能在多个分支上匹配，也可能得到较高分。
+\end{itemize}
+这有助于在“结构近似但关键算子不同”与“关键算子不同但可通过等价变形对齐”的两类情况之间进行调节。
+例如，某些SQL等价改写可能改变父节点算子形式（如用 \texttt{ORDER BY + LIMIT} 等价表达 \texttt{MAX/MIN}），此时较小的 $\alpha$ 可能更有利于捕捉子结构一致性。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{pic/partial.png}
+    \caption{RelPM的部分匹配示意。红色节点表示成功匹配，灰色节点表示未匹配。参数$\alpha$用于平衡父节点与子节点匹配贡献：$\alpha$较小时更关注子节点匹配，$\alpha$较大时更关注父节点一致性。}
+    \label{fig:partial_match}
+\end{figure}
+
+
+\subsection{整体相似度：Precision/Recall与参数}
+\label{sec:ch3_relpm_fbeta}
+
+节点匹配过程是\textbf{有方向}的：算法\ref{al3} 从源树出发尝试在目标树中寻找匹配，因此交换 $S$ 与 $T$ 会导致结果不同。
+为获得更对称的整体度量，RelPM采用“交叉比较”方式计算 Precision 与 Recall：
+\begin{itemize}
+    \item 将 $S$ 作为源、$T$ 作为目标得到 $recall=\mathrm{NodeMatch}(S,T)$；
+    \item 将 $T$ 作为源、$S$ 作为目标得到 $precision=\mathrm{NodeMatch}(T,S)$。
+\end{itemize}
+并通过加权 $F_\beta$ 融合两者：
+\[
+F_{\beta} = \frac{(1 + \beta^2)\cdot precision \cdot recall}{\beta^2\cdot precision + recall}.
+\]
+伪代码见算法\ref{al2}。
+
+\begin{algorithm}[H]
+\caption{RelPM Score}
+\label{al2}
+\begin{algorithmic}[1]
+\State Let $S$ be the source tree.
+\State Let $T$ be the target tree.
+\Function{RelPM}{S, T}
+\State $recall \gets \Call{NodeMatch}{S, T}$
+\State $precision \gets \Call{NodeMatch}{T, S}$
+\State $F_{\beta} = \frac{(1 + \beta^2) \times precision \times recall}{\beta^2 \times precision + recall}$
+\State \Return $F_{\beta}$
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{参数 $\beta$ 的意义：}
+$F_\beta$ 中 $\beta$ 控制对 Recall 的偏好程度。
+在生成任务评估中，常见需求是：生成SQL应尽量覆盖参考SQL的语义要点，因此更重视“参考语义是否被覆盖”（Recall）而非“生成语义是否多余”（Precision）。
+当 $\beta>1$ 时，$F_\beta$ 更偏向 Recall；当 $\beta<1$ 时更偏向 Precision。
+在Text-to-SQL评估中可根据应用侧偏好调节该参数，例如严格要求不产生额外语义时可适当提高对Precision的权重。
+
+\subsection{RelNode Scoring：子句与关键节点加权}
+\label{sec:ch3_relpm_scoring}
+
+仅用匹配分数的平均可能无法体现不同子句的重要性差异。例如，SELECT目标列错误往往比ORDER BY顺序差异更致命；JOIN条件错误往往比LIMIT数值差异影响更大。
+因此，可在子树打分阶段引入节点权重，对关键节点与关键子树赋予更高贡献。
+
+设节点自身得分为 $s_{\mathrm{self}}$，子节点得分为 $s_{\mathrm{child}}^i$，则递归加权打分形式可写为：
+\[
+s = \omega\cdot s_{\mathrm{self}} + \frac{1}{N}\sum_{i=1}^{N} \omega^i \cdot s_{\mathrm{child}}^i,
+\quad \text{where}\ \omega+\sum_{i=1}^{N}\omega^i=1.
+\]
+其中 $\omega$ 与 $\omega^i$ 可依据节点类型或所处子句进行配置；$s_{\mathrm{self}}$ 可取匹配阶段得到的 $\sigma\in(0,1)$ 或二值一致性结果。
+在实际设计中，可对 Join/Filter/Aggregate 等关键算子赋更大权重，提升对关键语义差异的敏感性。
+
+\subsection{复杂度与适用性讨论}
+\label{sec:ch3_relpm_discuss}
+
+RelPM属于基于树结构的递归匹配。
+在最坏情况下，若每个节点在另一棵树中都要与多个候选节点比较，复杂度可能接近二次甚至更高；
+但在RelNode结构通常较为规整、算子类型有限的情形下，候选集合可通过“算子类型过滤”“子句分层过滤”等方式缩小，从而降低实际开销。
+
+RelPM的优势在于无需训练、可解释性强、易于作为基线；
+其局限在于规则难以覆盖所有等价变换模式，对复杂等价改写的泛化能力受限。
+因此，RelPM常作为规则基线或弱对齐信号，为后续学习式相似度建模提供参考。
+
+
+
+\section{本章小结}
+\label{sec:ch3_summary}
+
+本章围绕SQL的结构化语义表示与规则匹配方法展开，主要内容包括：
+\begin{itemize}
+    \item 从关系代数与逻辑执行角度介绍了关系算子树（ROT）与规范化逻辑计划RelNode，并说明查询优化（如谓词下推、列裁剪等）带来的“等价写法收敛”性质；
+    \item 在RelNode基础上给出异构图构建思路，引入结构边、逻辑流边与数据流边，以同时表达算子层级、子句依赖与字段流转；
+    \item 提出并详细描述了规则匹配基线RelPM，包括节点比较、递归匹配、Precision/Recall交叉计算与$F_\beta$融合，以及加权子树打分机制；
+\end{itemize}
+上述内容为后续章节的学习式图相似度评估模型提供了输入表示、可解释基线与关键实现要素。

@@ -1,0 +1,143 @@
+\chapter{数据集构建}
+\label{chap:dataset}
+
+本章介绍面向 SQL 功能一致性评估的数据集构建流程。学习式评估器需要大量 SQL 查询对及其功能一致性标签作为训练和验证基础，而现有 Text-to-SQL 数据集通常以自然语言问题、数据库模式和参考 SQL 为核心，缺少直接面向“预测 SQL 与参考 SQL 是否功能一致”的配对标注。为此，本章以 Spider 数据集为主要来源 \citep{yu2018spider}，利用多种大语言模型生成预测 SQL，并将预测 SQL 与参考 SQL 配对形成 Spider-pair 数据集。随后，结合测试套件判别、大语言模型辅助判别和人工复核，获得较高可信度的功能一致性标签 \citep{zhong2020semantic, liu2023gevalnlgevaluationusing}。
+
+需要说明的是，测试套件和人工复核主要用于数据集构建阶段的标签获取，而本文提出的评估模型在推理阶段不依赖真实数据库执行结果。因此，数据集标注过程与本文“无数据库依赖评估”的方法定位并不矛盾。除 Spider 域内训练和验证数据外，本章还构建 Spider-DK、BIRD 和 WikiSQL 等跨域测试集，用于检验评估器在不同数据库领域、不同 SQL 复杂度和不同生成模型来源下的泛化能力 \citep{gan2021exploringunderexploredlimitationscrossdomain, li2024can, zhongSeq2SQL2017}。
+
+\begin{figure*}[!ht]
+    \centering
+    \includegraphics[width=0.88\linewidth]{pic/dataset_process_pipeline_v2.pdf}
+    \caption{数据集构建流程}
+    \label{fig:dataset}
+\end{figure*}
+
+\section{样本定义}
+\label{sec:ch5_sample_def}
+
+每条数据样本由四个部分组成：输入提示、SQL 查询对、功能一致性标签和元信息。输入提示由自然语言问题和数据库模式信息组成，数据库模式通常包含表名、列名、字段类型和主外键关系等内容。SQL 查询对由参考 SQL 和预测 SQL 构成，分别记为 $\text{SQL}_{\mathrm{gold}}$ 与 $\text{SQL}_{\mathrm{pred}}$。功能一致性标签记为 $y\in\{0,1\}$，其中 $1$ 表示预测 SQL 与参考 SQL 在功能上保持一致，$0$ 表示二者功能不一致。元信息包括来源数据集、数据库编号、生成模型来源和查询难度等级等，用于后续统计分析和分层实验。
+
+整体构建流程如图 \ref{fig:dataset} 所示。首先，基于自然语言问题和数据库模式构造输入提示，并调用大语言模型生成预测 SQL；其次，将每条预测 SQL 与对应参考 SQL 配对形成 SQL 查询对；最后，通过多阶段标签生成与校验流程，为每个查询对分配功能一致性标签。该流程的设计动机在于：仅依赖执行结果可能产生假阳性，而仅依赖文本匹配又容易产生假阴性，因此需要结合多种信号提升标签可靠性 \citep{zhong2020semantic}。
+
+
+\section{Spider-pair 数据集}
+\label{sec:ch5_spider_pair}
+
+\subsection{训练集构建}
+\label{sec:ch5_spider_train}
+
+Spider 数据集包含 $10,181$ 个自然语言问题和 $5,693$ 条复杂 SQL，覆盖 $200$ 个数据库和 $138$ 个领域，是 Text-to-SQL 任务中具有代表性的跨域基准数据集 \citep{yu2018spider}。本文沿用 Spider 的跨数据库划分方式，从训练数据库集合中抽取样本作为生成和配对基础，构建 Spider-pair 训练集。该划分方式能够避免训练集和验证集在数据库层面的信息泄漏，使评估器更接近真实跨数据库泛化场景。
+
+在输入提示构造阶段，本文将每个样本对应数据库的模式信息与自然语言问题进行拼接。数据库模式以结构化形式呈现，包括表名、列名、字段类型和主键信息等。大语言模型需要根据问题语义和模式信息选择相关表列，并组织生成预测 SQL。该设置与当前大语言模型 Text-to-SQL 方法中的常见提示范式一致 \citep{gao2023texttosqlempoweredlargelanguage, zhang2023actsqlincontextlearningtexttosql}。
+
+在预测 SQL 生成阶段，本文使用多种大语言模型作为生成器产生候选 SQL，例如 GPT-3.5、GPT-4 和 Code Llama 等。对于每个训练样本，将生成 SQL 与参考 SQL 配对，得到 $(\text{SQL}_{\mathrm{gold}},\text{SQL}_{\mathrm{pred}})$。不同模型的生成风格存在差异，可能体现为连接顺序变化、子查询改写、聚合与排序结构变化或常量表达差异等。混合不同模型来源可以提升 SQL 查询对的结构多样性，有助于评估器学习语法差异与功能一致性之间的关系。
+
+在数据清洗阶段，本文主要进行两类过滤。第一类是完全重复过滤，即删除预测 SQL 与参考 SQL 文本完全一致的样本。此类样本判别难度较低，过多保留可能导致训练偏置。第二类是格式异常过滤，即删除明显语法错误、结构缺失或无法解析为有效图结构的样本。经过上述处理后，得到规模约为 $18$K 的 Spider-pair 训练集，用于后续模型训练。
+
+\subsection{验证集构建}
+\label{sec:ch5_spider_dev}
+
+为评估模型在同一基准但未见数据库上的泛化能力，本文基于 Spider 开发集构建 Spider-pair 验证集。该验证集与训练集在数据库层面不重叠，符合 Spider 跨域评测设置 \citep{yu2018spider}。Spider-pair 验证集主要用于模型选择、超参数调节和主要实验结果汇报，能够反映评估器在跨数据库但同分布场景下的适应能力。
+
+与训练集构建流程一致，Spider-pair 验证集同样通过大语言模型生成预测 SQL，并与参考 SQL 配对形成查询对。随后，经过标签生成与校验流程获得功能一致性标签。由于验证集数据库未在训练阶段出现，该数据集能够检验模型是否真正学习到 SQL 结构语义匹配规律，而不是记忆特定数据库模式或特定查询模板。
+
+\section{跨域测试集}
+\label{sec:ch5_cross_domain}
+
+仅在 Spider 数据集上验证模型性能，难以充分说明评估器在真实应用中的可迁移性。不同 Text-to-SQL 数据集在数据库规模、查询复杂度、自然语言表达和 SQL 结构分布方面存在明显差异。为更全面地评估模型泛化能力，本文进一步构建 Spider-DK-pair、BIRD-pair 和 WikiSQL-pair 三类跨域测试集。
+
+Spider-DK 基于 Spider 开发集引入领域知识约束，以改变问题表达或查询与问题之间的对应关系，从而带来更强语义扰动和分布偏移 \citep{gan2021exploringunderexploredlimitationscrossdomain}。基于该数据集构建的 Spider-DK-pair 测试集可用于检验评估器在领域知识扰动和语义表达变化条件下的稳定性。
+
+BIRD 数据集包含更复杂且更贴近真实应用场景的数据库和查询，其 SQL 结构通常比 Spider 更复杂，尤其在多表连接、过滤条件和真实业务字段方面具有更强挑战性 \citep{li2024can}。基于 BIRD 构建的 BIRD-pair 测试集用于评估模型在更复杂数据库和更真实查询分布下的迁移能力。
+
+WikiSQL 数据集规模较大，但 SQL 形式相对简单，主要覆盖单表查询场景 \citep{zhongSeq2SQL2017}。基于 WikiSQL 构建的 WikiSQL-pair 测试集用于检验模型从复杂多表场景迁移到简单表格查询场景时的适应能力。由于 WikiSQL 数据量较大，本文在构建过程中进行抽样，以控制标注成本并保持不同测试集规模相对平衡。
+
+上述跨域测试集均采用与 Spider-pair 类似的构建流程：首先调用多种大语言模型生成预测 SQL，然后与参考 SQL 配对，最后通过多阶段标签生成与校验获得功能一致性标签。通过引入不同来源、不同结构复杂度和不同生成模型风格的查询对，可以更全面地评估 FuncEvalGMN 的跨域泛化能力。
+
+\section{生成模型来源}
+\label{sec:ch5_llm_stats}
+
+为分析测试集中预测 SQL 的来源分布，本文统计了不同大语言模型在各跨域测试集上的生成数量，如表 \ref{tab:llm_queries} 所示。该统计一方面说明测试集规模和模型来源构成，另一方面也为后续分析评估器是否对某类生成模型风格存在偏置提供依据。
+
+\begin{table*}[t]
+    \centering
+    \begin{tabular}{|l|c|c|c|}
+        \hline
+        生成模型 & BIRD-pair dev & Spider-DK-pair dev & WikiSQL-pair dev\\
+        \hline
+        Code Llama 7b & - & 262  & 102 \\
+        Code Llama 13b & 152 & - & - \\
+        GPT-3.5 & 701 & 304 & -\\
+        GPT-4 & 915 & - & 207\\
+        GPT-4 32k & 748 & 228 & -\\
+        DeepSeek 1.3b & - & 298 & 152 \\
+        DeepSeek 6.7b & 387 & 291 & 129 \\
+        DeepSeek 33b & - & 283 & 159 \\
+        Llama2 13b & 74 & 211 & 74 \\
+        \hline
+        Total & 2977 & 1877 & 823 \\
+        \hline
+    \end{tabular}
+    \caption{跨域测试集生成模型来源统计}
+    \label{tab:llm_queries}
+\end{table*}
+
+从表 \ref{tab:llm_queries} 可以看出，跨域测试集中的预测 SQL 来源较为多样，覆盖了闭源大语言模型和开源代码模型等不同类型生成器。不同模型在 SQL 生成风格上存在差异，例如部分模型更倾向于生成复杂嵌套结构，部分模型更倾向于使用较直接的连接和过滤表达。保留这种来源差异有助于检验评估器对不同生成风格的鲁棒性。
+
+\section{标签生成与校验}
+\label{sec:ch5_labeling}
+
+功能一致性标签是数据集构建的核心。若仅依赖执行结果进行标注，当测试数据库未覆盖关键边界条件或区分性数据时，不同语义的 SQL 可能得到相同输出，从而产生假阳性。若仅依赖文本或结构匹配，则语法不同但语义等价的 SQL 可能被误标为不一致，从而产生假阴性 \citep{zhong2020semantic}。因此，本文采用测试套件判别、大语言模型辅助判别和人工复核相结合的多阶段标注策略，以兼顾标注规模和标签可靠性。
+
+首先，采用测试套件判别获得初始标签。该步骤基于 Test Suite Accuracy 的思想，通过构造增强测试数据库提高数据覆盖率，并在测试套件上分别执行参考 SQL 与预测 SQL。若两者在全部测试数据库上的输出均一致，则初步标记为功能一致；否则标记为功能不一致 \citep{zhong2020semantic}。该方法能够高效筛除大量明显不一致样本，但仍可能在外键约束、冗余连接或数据覆盖不足等场景下留下错误正例。
+
+其次，引入大语言模型辅助判别。考虑到测试套件仍可能存在覆盖盲区，本文使用 GPT-4 对部分 SQL 查询对进行一致性判断。判别过程主要基于两条 SQL 的表列使用、连接条件、过滤谓词、聚合粒度和排序限制等结构信息，输出二值功能一致性判断。该步骤用于辅助识别测试套件难以覆盖的语义差异，例如边界条件变化、分组粒度不一致、冗余连接和子查询语义差异等 \citep{liu2023gevalnlgevaluationusing}。
+
+最后，对测试套件判别与大语言模型判别存在冲突的样本进行人工复核。人工复核重点检查两条 SQL 在逻辑层面是否功能一致，以及是否存在依赖特定数据分布才表现一致的情况。该环节主要作用于冲突子集，能够在控制标注成本的同时提升最终标签质量。
+
+通过上述多阶段流程，数据集标签能够综合执行结果、模型语义判断和人工核验三类信号。该策略既避免单纯执行判别可能产生的假阳性，也缓解单纯文本匹配导致的假阴性，为学习式评估器提供更可靠的监督信号。
+
+\section{数据分布分析}
+\label{sec:ch5_distribution}
+
+为分析不同数据集的结构差异和评估难点，本文从 SQL 关键词维度统计数据分布，如表 \ref{tab:keyword_performance_new} 所示。关键词统计包括 \texttt{WHERE}、\texttt{JOIN}、\texttt{GROUP BY}、\texttt{ORDER BY}、\texttt{LIMIT}、子查询、集合运算和聚合函数等结构。该统计可以反映不同数据集在 SQL 结构复杂度和查询模式上的差异。
+
+\begin{table*}[t]
+    \centering
+    \fontsize{7.5pt}{9.5pt}\selectfont
+    \begin{tabular}{lccccc}
+        \toprule
+        Keyword       & Spider-pair train (\%) & Spider-pair dev (\%) & BIRD-pair dev (\%) & Spider-DK-pair dev (\%) & WikiSQL-pair dev (\%) \\
+        \midrule
+        Where         & 61.57                  & 47.45                & 90.63              & 48.81                  & 100.00            \\
+        Join          & 48.02                  & 44.65                & 74.87              & 31.46                  & N/A               \\
+        Group By      & 32.37                  & 35.95                & 6.25               & 22.96                  & N/A               \\
+        Order By      & 20.76                  & 22.75                & 15.82              & 6.80                   & N/A               \\
+        Limit         & 13.80                  & 19.71                & 15.69              & 4.59                   & N/A               \\
+        Subquery      & 62.08                  & 67.09                & 3.69               & 6.63                   & N/A               \\
+        Union         & 6.45                   & 9.18                 & 0.07               & 5.10                   & N/A               \\
+        Aggregation   & 45.63                  & 58.76                & 37.15              & 57.31                  & 31.35             \\
+        Count         & 31.20                  & 44.28                & 28.22              & 39.63                  & 9.96              \\
+        Average       & 5.86                   & 6.63                 & 2.96               & 8.16                   & 4.01              \\
+        MinMax        & 6.61                   & 6.51                 & 1.28               & 10.54                  & 12.88             \\
+        Sum           & 3.53                   & 3.89                 & 2.65               & 0.34                   & 4.50              \\
+        Distinct      & 5.11                   & 4.26                 & 16.66              & 10.71                  & N/A               \\
+        StrFunc       & N/A                    & 13.49                & 4.33               & N/A                    & N/A               \\
+        Regex Filter  & 1.78                   & 0.97                 & 2.49               & 4.76                   & N/A               \\
+        Cast          & 3.30                   & 5.66                 & 7.96               & N/A                    & N/A               \\
+        \bottomrule
+    \end{tabular}
+    \caption{不同数据集的SQL关键词分布}
+    \label{tab:keyword_performance_new}
+\end{table*}
+
+从表 \ref{tab:keyword_performance_new} 可以看出，不同数据集在 SQL 结构上存在明显差异。BIRD-pair dev 中 \texttt{WHERE} 和 \texttt{JOIN} 占比较高，说明该数据集包含更多多表关联和复杂过滤场景；Spider-pair dev 中子查询和聚合结构占比较高，体现出较强的组合查询特征；WikiSQL-pair dev 则整体结构较为简单，几乎不包含多表连接和复杂嵌套。这种结构分布差异构成了跨域泛化挑战：评估器需要在复杂结构、简单结构和分布偏移场景下均保持稳定判断能力。
+
+此外，关键词分布也为后续实验分析提供了分层依据。例如，可以进一步比较模型在 \texttt{JOIN}、子查询、聚合和排序限制等结构上的表现，分析模型是否对某类 SQL 结构更加敏感，或是否在特定结构上更容易产生误判。
+
+\section{本章小结}
+\label{sec:ch5_summary}
+
+本章介绍了面向 SQL 功能一致性评估的数据集构建流程。首先，定义了样本组成形式，包括输入提示、SQL 查询对、功能一致性标签和元信息。随后，以 Spider 为主要来源构建 Spider-pair 训练集和验证集，并进一步基于 Spider-DK、BIRD 和 WikiSQL 构建跨域测试集，用于评估模型在不同领域和不同 SQL 结构分布下的泛化能力。
+
+在标签生成方面，本章采用测试套件判别、大语言模型辅助判别和人工复核相结合的多阶段策略，以提升功能一致性标签的可靠性。最后，通过生成模型来源统计和 SQL 关键词分布分析，展示了不同测试集在模型来源和结构复杂度上的差异。上述数据为后续实验设计、性能比较、分层分析和跨域评估提供了基础支撑。
