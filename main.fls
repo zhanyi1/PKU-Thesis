@@ -650,9 +650,6 @@ INPUT ./pic/auc trend.png
 INPUT ./pic/codelm.png
 INPUT ./pic/codelm.png
 INPUT ./pic/codelm.png
-INPUT ./pic/join_false_positive.pdf
-INPUT ./pic/join_false_positive.pdf
-INPUT ./pic/join_false_positive.pdf
 INPUT ./pic/false_positive_case_1.pdf
 INPUT ./pic/false_positive_case_1.pdf
 INPUT ./pic/false_positive_case_1.pdf

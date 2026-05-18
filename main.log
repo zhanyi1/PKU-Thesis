@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999997 (TeX Live 2025) (preloaded format=xelatex 2026.3.2)  18 MAY 2026 11:44
+This is XeTeX, Version 3.141592653-2.6-0.999997 (TeX Live 2025) (preloaded format=xelatex 2026.3.2)  18 MAY 2026 13:40
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -1739,14 +1739,11 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 ]
-Underfull \vbox (badness 10000) has occurred while \output is active []
+Underfull \vbox (badness 1838) has occurred while \output is active []
 
 
 
 [6]
-Underfull \vbox (badness 1838) has occurred while \output is active []
-
-
 
 [7])
 \tf@toc=\write7
@@ -1876,41 +1873,41 @@ Underfull \vbox (badness 4242) has occurred while \output is active []
 ]
 File: pic/ast_RelNode.pdf Graphic file (type pdf)
 <use pic/ast_RelNode.pdf>
-
-Underfull \vbox (badness 5446) has occurred while \output is active []
-
-
-
-[26]
 File: pic/calcite_sql.jpg Graphic file (type bmp)
 <pic/calcite_sql.jpg>
 
 
-[27]
+[26]
 File: pic/calcite.png Graphic file (type bmp)
 <pic/calcite.png>
 
+Overfull \hbox (11.78528pt too wide) in paragraph at lines 89--90
+[]\TU/FandolSong(0)/m/n/12.045 图[]\TU/XITS(0)/m/n/12.045 3.2[]–\TU/FandolSong(0)/m/n/12.045 图[]\TU/XITS(0)/m/n/12.045 3.3[]\TU/FandolSong(0)/m/n/12.045 展 示 了 谓 词 下 推 的 典 型 示 例：|  首 先 对 三 表 进 行 $[]$\TU/XITS(0)/m/n/12.045 -join\TU/FandolSong(0)/m/n/12.045 ，|  然 后 在 外 层 \TU/XITS(0)/m/n/12.045 WHERE
+ []
+
+
+
+[27]
 
 [28]
 
 [29]
 
 [30]
+Package hyperref Info: bookmark level for unknown algorithm defaults to 0 on input line 179.
+
 
 [31]
-Package hyperref Info: bookmark level for unknown algorithm defaults to 0 on input line 182.
+
+[32]
 File: pic/partial.png Graphic file (type bmp)
 <pic/partial.png>
 
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
-[32]
+
 
 [33]
-Overfull \hbox (9.24055pt too wide) in paragraph at lines 284--285
-[]\TU/FandolSong(0)/m/n/12.045 仅 使 用 平 均 匹 配 分 数 可 能 无 法 体 现 不 同 子 句 和 算 子 的 语 义 重 要 性 差 异。|  例 如，| \TU/lmtt/m/n/12.045 SELECT
- []
-
-
 
 [34])
 
@@ -1929,47 +1926,48 @@ File: pic/pipeline.pdf Graphic file (type pdf)
 
 
 ]
+Underfull \vbox (badness 1946) has occurred while \output is active []
+
+
 
 [37]
-Overfull \hbox (7.88289pt too wide) in paragraph at lines 74--75
-[]\TU/FandolSong(0)/m/n/12.045 常 用 词 向 量 模 型 如 \TU/XITS(0)/m/n/12.045 Word2Vec \TU/FandolSong(0)/m/n/12.045 和 \TU/XITS(0)/m/n/12.045 FastText \TU/FandolSong(0)/m/n/12.045 往 往 将 语 义 相 近 的 词 映 射 到 相 近 向 量$[]$。|
- []
-
-
-
-[38]
 File: pic/model_input_output.png Graphic file (type bmp)
 <pic/model_input_output.png>
 
 
+[38]
+
 [39]
-Underfull \vbox (badness 3965) has occurred while \output is active []
-
-
 
 [40]
 File: pic/pe3.png Graphic file (type bmp)
 <pic/pe3.png>
-
-Underfull \vbox (badness 10000) has occurred while \output is active []
-
 
 
 [41]
 File: pic/gmn4.png Graphic file (type bmp)
 <pic/gmn4.png>
 
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
 
 [42]
-Underfull \vbox (badness 1242) has occurred while \output is active []
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
 [43]
 
 [44]
+Underfull \vbox (badness 7504) has occurred while \output is active []
+
+
 
 [45]
+Underfull \vbox (badness 1910) has occurred while \output is active []
+
+
 
 [46]
 File: pic/prop_1.jpeg Graphic file (type bmp)
@@ -1981,6 +1979,8 @@ File: pic/prop_5.jpeg Graphic file (type bmp)
 [47])
 
 [48]
+
+[49]
 \openout2 = `chap/chap5.aux'.
 
  (./chap/chap5.tex
@@ -1989,40 +1989,32 @@ File: pic/dataset_process_pipeline_v2.pdf Graphic file (type pdf)
 <use pic/dataset_process_pipeline_v2.pdf>
 
 
-[49
+[50
 
 
 
 
 ]
-Underfull \vbox (badness 7595) has occurred while \output is active []
-
-
-
-[50]
-Underfull \vbox (badness 6741) has occurred while \output is active []
-
-
 
 [51]
 
 [52]
-LaTeX Font Info:    Calculating math sizes for size <7.5> on input line 108.
+LaTeX Font Info:    Calculating math sizes for size <7.5> on input line 96.
 LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
-(Font)              scaled to size 7.5008pt on input line 108.
+(Font)              scaled to size 7.5008pt on input line 96.
 LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
-(Font)              scaled to size 5.25052pt on input line 108.
+(Font)              scaled to size 5.25052pt on input line 96.
 LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
-(Font)              scaled to size 3.7504pt on input line 108.
+(Font)              scaled to size 3.7504pt on input line 96.
 LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
-(Font)              scaled to size 7.49919pt on input line 108.
+(Font)              scaled to size 7.49919pt on input line 96.
 LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
-(Font)              scaled to size 5.2494pt on input line 108.
+(Font)              scaled to size 5.2494pt on input line 96.
 LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
-(Font)              scaled to size 3.74959pt on input line 108.
+(Font)              scaled to size 3.74959pt on input line 96.
+)
 
-
-[53])
+[53]
 
 [54]
 \openout2 = `chap/chap6.aux'.
@@ -2037,28 +2029,8 @@ LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
 
 
 ]
-Underfull \vbox (badness 1655) has occurred while \output is active []
-
-
-
-[56]
-Overfull \hbox (15.39024pt too wide) in paragraph at lines 44--46
-\TU/XITS(0)/m/n/12.045 BLEU$[]$\TU/FandolSong(0)/m/n/12.045 、| \TU/XITS(0)/m/n/12.045 CodeBLEU$[]$\TU/FandolSong(0)/m/n/12.045 、| \TU/XITS(0)/m/n/12.045 ASTPM \TU/FandolSong(0)/m/n/12.045 与 \TU/XITS(0)/m/n/12.045 RelPM\TU/FandolSong(0)/m/n/12.045 ；|  预 训 练 模 型 类 方 法 包 括 \TU/XITS(0)/m/n/12.045 CodeBERTScore$[]$\TU/FandolSong(0)/m/n/12.045 、|
- []
-
-LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
-(Font)              scaled to size 7.52892pt on input line 81.
-LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
-(Font)              scaled to size 5.00053pt on input line 81.
-LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
-(Font)              scaled to size 7.52731pt on input line 81.
-LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
-(Font)              scaled to size 4.99947pt on input line 81.
-
-
-[57]
-Overfull \hbox (0.5845pt too wide) in paragraph at lines 88--89
-[]\TU/FandolSong(0)/m/n/12.045 需 要 进 一 步 解 释 的 是，| \TU/XITS(0)/m/n/12.045 FuncEvalGMN \TU/FandolSong(0)/m/n/12.045 在 部 分 数 据 集 上 表 现 为 \TU/XITS(0)/m/n/12.045 AUC \TU/FandolSong(0)/m/n/12.045 较 高，|  但 \TU/XITS(0)/m/n/12.045 Kendall-
+Overfull \hbox (16.59834pt too wide) in paragraph at lines 51--52
+[]\TU/FandolSong(0)/m/n/12.045 表[]\TU/XITS(0)/m/n/12.045 6.1[]\TU/FandolSong(0)/m/n/12.045 汇 报 了 不 同 方 法 在 \TU/XITS(0)/m/n/12.045 Spider-pair dev\TU/FandolSong(0)/m/n/12.045 、| \TU/XITS(0)/m/n/12.045 BIRD-pair dev\TU/FandolSong(0)/m/n/12.045 、| \TU/XITS(0)/m/n/12.045 Spider-DK-pair dev \TU/FandolSong(0)/m/n/12.045 与 \TU/XITS(0)/m/n/12.045 WikiSQL-
  []
 
 
@@ -2066,9 +2038,21 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[58]
+[56]
+LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
+(Font)              scaled to size 7.52892pt on input line 82.
+LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
+(Font)              scaled to size 5.00053pt on input line 82.
+LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
+(Font)              scaled to size 7.52731pt on input line 82.
+LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
+(Font)              scaled to size 4.99947pt on input line 82.
 
-[59]
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+
+[57]
 File: pic/join.pdf Graphic file (type pdf)
 <use pic/join.pdf>
 File: pic/nested.pdf Graphic file (type pdf)
@@ -2076,57 +2060,63 @@ File: pic/nested.pdf Graphic file (type pdf)
 File: pic/group by.pdf Graphic file (type pdf)
 <use pic/group by.pdf>
 
+Underfull \vbox (badness 3250) has occurred while \output is active []
+
+
+
+[58]
+
+[59]
+LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
+(Font)              scaled to size 7.00075pt on input line 226.
+LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
+(Font)              scaled to size 6.99925pt on input line 226.
+
 
 [60]
-LaTeX Font Info:    Font shape `TU/XITSMath-Regular(2)/m/n' will be
-(Font)              scaled to size 7.00075pt on input line 239.
-LaTeX Font Info:    Font shape `TU/XITSMath-Regular(3)/m/n' will be
-(Font)              scaled to size 6.99925pt on input line 239.
+File: pic/auc trend.png Graphic file (type bmp)
+<pic/auc trend.png>
+File: pic/codelm.png Graphic file (type bmp)
+<pic/codelm.png>
+
+Underfull \vbox (badness 6910) has occurred while \output is active []
+
 
 
 [61]
-
-[62]
-File: pic/auc trend.png Graphic file (type bmp)
-<pic/auc trend.png>
-
-
-[63]
-File: pic/codelm.png Graphic file (type bmp)
-<pic/codelm.png>
-File: pic/join_false_positive.pdf Graphic file (type pdf)
-<use pic/join_false_positive.pdf>
-
-
-[64]
 File: pic/false_positive_case_1.pdf Graphic file (type pdf)
 <use pic/false_positive_case_1.pdf>
 File: pic/false_positive_case_2.pdf Graphic file (type pdf)
 <use pic/false_positive_case_2.pdf>
+
+Underfull \vbox (badness 10000) has occurred while \output is active []
+
+
+
+[62]
 File: pic/false negatives-ts.pdf Graphic file (type pdf)
 <use pic/false negatives-ts.pdf>
-
-
-[65]
 File: pic/false positive.pdf Graphic file (type pdf)
 <use pic/false positive.pdf>
-
-
-[66]
 File: pic/false negative.pdf Graphic file (type pdf)
 <use pic/false negative.pdf>
 
 
-[67])
+[63])
+Underfull \vbox (badness 10000) has occurred while \output is active []
 
-[68]
+
+
+[64]
+
+[65]
 \openout2 = `chap/chap7.aux'.
 
  (./chap/chap7.tex
 第七章
 
 
-[69
+[66
 
 
 
@@ -2136,44 +2126,44 @@ Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
 
-[70]
+[67]
 Underfull \vbox (badness 10000) has occurred while \output is active []
 
 
+
+[68]
+
+[69]
+
+[70]
 
 [71]
 
-[72]
+[72])
 
 [73]
 
-[74]
-
-[75])
-
-[76]
-
-[77
+[74
 
 
 
 ]
 
-[78]
+[75]
 
-[79]
+[76]
 Overfull \hbox (9.68092pt too wide) in paragraph at lines 98--98
 []\TU/XITS(0)/m/n/10.53937 KIM Y. Convolutional Neural Networks for Sentence Classification[]J[]. arXiv preprint arXiv:1408.5882,
  []
 
 
 
-[80]
+[77]
 \openout2 = `chap/ack.aux'.
 
  (./chap/ack.tex)
 
-[81
+[78
 
 
 
@@ -2190,7 +2180,7 @@ Overfull \hbox (589.44579pt too wide) in paragraph at lines 46--47
 
 )
 
-[82
+[79
 
 
 
@@ -2201,18 +2191,18 @@ LaTeX2e <2024-11-01> patch level 2
 L3 programming layer <2022/08/05>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: E15F26937FF38F611361F84AB97469BB;17147.
+(rerunfilecheck)             Checksum: 0703D501D90DCDECBDB0EE28D6D1723E;17319.
 Package logreq Info: Writing requests to 'main.run.xml'.
 \openout1 = `main.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 47031 strings out of 473832
- 971739 string characters out of 5729482
- 2056087 words of memory out of 5000000
- 69202 multiletter control sequences out of 15000+600000
- 578598 words of font info for 235 fonts, out of 8000000 for 9000
+ 47060 strings out of 473832
+ 973933 string characters out of 5729482
+ 2055179 words of memory out of 5000000
+ 69232 multiletter control sequences out of 15000+600000
+ 578590 words of font info for 234 fonts, out of 8000000 for 9000
  1348 hyphenation exceptions out of 8191
  123i,12n,121p,1296b,6651s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on main.xdv (94 pages, 2115492 bytes).
+Output written on main.xdv (91 pages, 2030064 bytes).

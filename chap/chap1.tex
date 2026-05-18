@@ -41,13 +41,13 @@ Text-to-SQL 任务的研究主要集中在 SQL 生成模型、数据集构建与
 
 尽管如此，执行类评估仍然难以完全摆脱对测试数据覆盖率的依赖。测试套件能够提高错误暴露概率，但很难保证覆盖所有可能影响查询结果的语义差异。对于包含复杂连接、嵌套查询、聚合统计、排序限制和业务约束的 SQL，测试数据构造需要同时考虑模式结构、字段取值、外键关系、重复行、空值和边界值等因素，构造完备测试集的成本较高。在真实工业环境中，数据库通常包含大量表、复杂外键关系和动态变化的数据分布，同时还可能受到数据隐私、权限控制和合规要求限制。因此，依赖真实数据库执行或维护高覆盖率测试套件的评估方式，在多业务线、多库多表和快速迭代场景下往往难以低成本扩展。
 
-图 \ref{fig:false_positive} 展示了一种典型的执行类评估假阳性情形。在该示例中，\texttt{Documents} 表中的 \texttt{template\_id} 通过外键引用 \texttt{Templates} 表中的 \texttt{template\_id}，测试数据保证了 \texttt{Documents} 中出现的任意 \texttt{template\_id} 均能在 \texttt{Templates} 表中找到对应记录。因此，即使预测 SQL 中包含冗余的 \texttt{JOIN} 操作，其执行结果也可能与参考 SQL 保持一致。然而，从查询结构和语义依赖角度看，预测 SQL 引入了参考 SQL 中并不存在的表连接关系，两者并不完全等价。此时，执行类指标可能因为测试数据未能暴露该结构差异而给出错误的正确判定。
+图 \ref{fig:join_false_positive} 展示了一种典型的执行类评估假阳性情形。在该示例中，\texttt{Documents} 表中的 \texttt{template\_id} 通过外键引用 \texttt{Templates} 表中的 \texttt{template\_id}，测试数据保证了 \texttt{Documents} 中出现的任意 \texttt{template\_id} 均能在 \texttt{Templates} 表中找到对应记录。因此，即使预测 SQL 中包含冗余的 \texttt{JOIN} 操作，其执行结果也可能与参考 SQL 保持一致。然而，从查询结构和语义依赖角度看，预测 SQL 引入了参考 SQL 中并不存在的表连接关系，两者并不完全等价。此时，执行类指标可能因为测试数据未能暴露该结构差异而给出错误的正确判定。
 
 \begin{figure}[t]
     \centering
     \includegraphics[width=0.8\linewidth]{pic/join_false_positive.pdf}
     \caption{冗余 JOIN 导致执行类评估假阳性的示例}
-    \label{fig:false_positive}
+    \label{fig:join_false_positive}
 \end{figure}
 
 综上，执行类评估方法的优势在于能够直接从查询结果层面衡量功能一致性，并缓解匹配类指标对 SQL 表面形式的过度敏感；其不足则在于评估可靠性高度依赖测试数据库和测试数据覆盖率。当测试数据难以充分构造、真实数据库不可访问或系统需要高频离线回归测试时，执行类评估的工程成本和适用性会受到限制。这也说明，仅依赖数据库执行结果并不足以支撑复杂场景下的 Text-to-SQL 评估，仍有必要探索不依赖真实数据库内容、能够从 SQL 结构语义层面判断功能一致性的评估方法。
