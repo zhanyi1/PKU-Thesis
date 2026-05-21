@@ -1,90 +1,88 @@
 \chapter{实验设计与结果分析}
 \label{sec:ch6_experiments}
 
-本章围绕“评估器是否能够稳定判断预测SQL与参考SQL的功能一致性”这一核心问题展开实验分析。与传统Text-to-SQL评测不同，这里的目标不是训练生成模型，而是训练一个评价指标或评估器：输入为一对SQL以及必要的schema信息以构图，输出为二值或连续一致性得分。实验主要回答三个层面的问题：其一，评估器在同分布数据集Spider-pair dev与跨分布数据集BIRD、Spider-DK、WikiSQL上是否优于常见指标；其二，评估器在JOIN、嵌套、GROUP BY等典型难结构上是否仍能稳定工作；其三，对比学习预训练、位置编码、语义边等组件是否带来一致提升，并能否通过注意力图解释模型判断依据。为方便读者对照，本章将相关图表纳入正文，并对关键现象进行数值与案例分析。
+本章围绕“评估器是否能够稳定判断预测SQL与参考SQL的功能正确性”这一核心问题展开实验分析。与传统Text-to-SQL评测不同，这里的目标不是训练生成模型，而是训练一个评价指标或评估器，输入为一对SQL以及必要的schema信息以构图，输出为二值或连续一致性得分。实验主要回答三个层面的问题：其一，评估器在同分布数据集Spider-pair dev与跨分布数据集BIRD、Spider-DK、WikiSQL上是否优于常见指标；其二，评估器在JOIN、嵌套、GROUP BY等典型难结构上是否仍能稳定工作；其三，对比学习预训练、位置编码、语义边等组件是否带来一致提升，并能否通过注意力图解释模型判断依据。为方便读者对照，本章将相关图表纳入正文，并对关键现象进行数值与案例分析。
 
 \section{实验设置与评测指标}
 \label{sec:ch6_setup}
 
-\noindent 数据集与划分。
+\subsection{数据集划分和对比方法}
 训练集采用Spider-pair train（约18K SQL对），验证/域内测试采用Spider-pair dev，跨域测试采用BIRD-pair dev、Spider-DK-pair dev与WikiSQL-pair dev，数据构建与标签流程见第\ref{sec:ch5_dataset}章与图\ref{fig:dataset}。Spider遵循跨库划分以避免数据库泄露 \citep{yu2018spider}；Spider-DK引入领域知识扰动形成分布偏移 \citep{gan2021exploringunderexploredlimitationscrossdomain}；BIRD包含更复杂且更接近真实业务的SQL结构 \citep{li2024can}；WikiSQL则提供大量表格查询场景但结构更简单 \citep{zhongSeq2SQL2017}。
 
-\noindent 评价指标。
-由于各类评估器对SQL对$(Q_{\text{gold}},Q_{\text{pred}})$的输出形式并不一致：匹配类方法通常直接给出离散匹配分或归一化得分，预训练模型类方法输出语义相似度或判别概率，而图匹配网络（如FuncEvalGMN）更自然地产生连续的相似度或距离分数。为统一衡量这些分数与功能一致性标签之间的对齐程度，并确保结果既能反映二分类可分性，也能反映连续分数的排序有效性，本章采用三类相关性指标：AUC用于衡量二分类可分性；Spearman R与Kendall-Tau用于衡量排序相关性，即作为评估指标时，与真实标签诱导的排序一致程度。下面给出三者的定义与解释。
 
-\noindent AUC。
+为覆盖主流评估范式，本章对比方法分为五类。匹配类方法包括 CrystalBLEU \citep{eghbali2022crystalbleu}、CodeBLEU \citep{ren2020codebleu}、ASTPM 与 RelPM；预训练模型类方法包括 CodeBERTScore \citep{zhou2023codebertscore, feng-etal-2020-codebert}、CodeScore \citep{dong2023codescore}；大语言模型类方法包括以 GPT-4 为裁判的 G-eval \citep{mcaleese2024llmcriticshelpcatch, liu2023gevalnlgevaluationusing}；形式化等价验证类方法包括 SPES \citep{zhou2022spes}；执行类方法包括 Test Suite Accuracy \citep{zhong2020semantic}。
+
+
+
+\subsection{评价指标}
+
+由于各类评估器对SQL对$(Q_{\text{gold}},Q_{\text{pred}})$的输出形式并不一致：匹配类方法通常直接给出离散匹配分或归一化得分，预训练模型类方法输出语义相似度或判别概率，而图匹配网络（如FuncEvalGMN）更自然地产生连续的相似度或距离分数。为统一衡量这些分数与功能正确性标签之间的对齐程度，并确保结果既能反映二分类可分性，也能反映连续分数的排序有效性，本章采用三类相关性指标：AUC用于衡量二分类可分性；Spearman R与Kendall-Tau用于衡量排序相关性，即作为评估指标时，与真实标签诱导的排序一致程度。下面给出三者的定义与解释。
+
 AUC（Area Under the ROC Curve）表示ROC曲线下的面积。ROC曲线以假阳性率$\mathrm{FPR}$为横轴、真阳性率$\mathrm{TPR}$为纵轴，描述二分类器在不同判别阈值$\xi$下的性能变化。令$\mathrm{TPR}(\xi)$与$\mathrm{FPR}(\xi)$分别表示阈值为$\xi$时的真阳性率与假阳性率，则AUC可写为对ROC曲线的积分形式：
-\[
+\begin{align}
 AUC=\int \mathrm{TPR}(\xi)\,\mathrm{FPR}'(\xi)\,d\xi,
-\]
-其中$\mathrm{FPR}'(\xi)$表示$\mathrm{FPR}$关于阈值$\xi$的导数 \citep{huang2005using}。直观上，AUC衡量随机抽取一个正样本与一个负样本时，评估器给正样本更高分的概率，因此与阈值选择无关，能够稳定刻画评估器区分一致和不一致SQL对的能力。在本文中，AUC最直观反映评估器能否区分一致和不一致SQL对，因此作为主要度量。
+\end{align}
+其中$\mathrm{FPR}'(\xi)$表示$\mathrm{FPR}$关于阈值$\xi$的导数。直观上，AUC衡量随机抽取一个正样本与一个负样本时，评估器给正样本更高分的概率，因此与阈值选择无关，能够稳定刻画评估器区分一致和不一致SQL对的能力。在本文中，AUC最直观反映评估器能否区分一致和不一致SQL对，因此作为主要度量。
 
-\noindent Spearman R。
 Spearman秩相关系数$r_s$是非参数相关性度量，衡量两组变量排序之间的单调一致性。设评估器输出分数为$Y^1$，真实标签或由标签诱导的目标排序为$Y^2$，记$\mathrm{R}(Y)$为对$Y$进行排序后得到的秩序，则Spearman相关系数定义为：
-\[
+\begin{align}
 r_{s}=\frac{\operatorname{cov}(\mathrm{R}(Y^1), \mathrm{R}(Y^2))}
 {\sigma_{\mathrm{R}(Y^1)} \sigma_{\mathrm{R}(Y^2)}},
-\]
-其中$\operatorname{cov}(\cdot,\cdot)$为协方差，$\sigma$为标准差 \citep{pranklin1974introduction}。该指标强调分数是否能保持正确的相对顺序，对线性缩放不敏感：即使不同方法输出分数尺度不同，只要样本的相对排序一致，Spearman R仍可较高。
+\end{align}
+其中$\operatorname{cov}(\cdot,\cdot)$为协方差，$\sigma$为标准差。该指标强调分数是否能保持正确的相对顺序，对线性缩放不敏感：即使不同方法输出分数尺度不同，只要样本的相对排序一致，Spearman R仍可较高。
 
-\noindent Kendall-Tau。
+
 Kendall-Tau系数$\tau$同样用于度量两组排序的一致性，但它从成对比较的角度出发。给定任意样本对$(i,j)$，若在两种排序下都有$Y^1_i>Y^1_j$且$Y^2_i>Y^2_j$，或同时小于，则称该对为一致对；若在两种排序下相对大小相反，则称为不一致对。Kendall-Tau定义为：
-\[
+\begin{align}
 \tau = \frac{Concordant - Discordant}{Concordant + Discordant},
-\]
-其中$Concordant$与$Discordant$分别为一致对与不一致对的数量 \citep{kendall1938new}。相比Spearman R，Kendall-Tau更直接反映排序中有多少成对关系被正确保留，对局部排序错误更敏感，因此可作为排序质量的补充验证。
+\end{align}
+其中$Concordant$与$Discordant$分别为一致对与不一致对的数量。相比Spearman R，Kendall-Tau更直接反映排序中有多少成对关系被正确保留，对局部排序错误更敏感，因此可作为排序质量的补充验证。
 
-\noindent 指标使用方式。
-在实际报告中，本文优先比较AUC以评估正负样本的整体可分性，即评估器作为二分类判别器的能力；同时报告Spearman R与Kendall-Tau以衡量连续分数在更细粒度排序上的一致性与稳健性，避免仅凭AUC而忽略分数排序质量。对于输出为距离的模型，如欧氏距离，通常将其单调映射为相似度，例如$s=-d$或$s=\exp(-d)$，再计算相关性指标，以保证“分数越大越相似”的一致解释。
+在实际实验报告中，本文首先以 AUC 作为主要指标，用于评估正负样本的整体可分性，即衡量评估器作为二分类判别器的能力。之所以优先选择该指标，是因为 SQL 功能正确性本质上属于离散的二值属性，两条 SQL 在功能上要么一致，要么不一致。因此，只要模型能够有效区分正负样本，便能够取得较高的 AUC，故本文优先使用该指标评估整体判别能力。同时，为避免仅依赖 AUC 而忽略分数排序质量，本文进一步报告 Spearman $\rho$ 与 Kendall $\tau$，用于衡量连续相似度分数在更细粒度排序上的一致性与稳健性。对于输出为距离的模型（如欧氏距离），通常先将距离进行单调映射为相似度，例如 $s=-d$ 或 $s=\exp(-d)$，再计算相关性指标，以保证“分数越大表示越相似”的统一解释。
 
-\noindent 对比方法。
-为覆盖主流评估范式，本章对比方法分为四类：
-（1）Matching-based：CrystalBLEU \citep{eghbali2022crystalbleu}、CodeBLEU（含ROT替换）\citep{ren2020codebleu}、ASTPM与RelPM；
-（2）Pre-trained model-based：CodeBERTScore \citep{zhou2023codebertscore, feng-etal-2020-codebert}、CodeScore \citep{dong2023codescore}、以及以GPT-4为裁判的G-eval \citep{mcaleese2024llmcriticshelpcatch, liu2023gevalnlgevaluationusing}；
-（3）Equivalence verifier-based：SPES \citep{zhou2022spes}；
-（4）Execution-based：Test Suite Accuracy \citep{zhong2020semantic}。
-这些基线分别代表文本或结构匹配、预训练语义相似度、符号等价验证与执行判别四种主流思想，能较完整刻画不同评估思路的优势与盲区。
+
 
 \section{总体性能分析}
 \label{sec:ch6_main_results}
 
-表\ref{tab:results}汇报了不同方法在Spider-pair dev、BIRD-pair dev、Spider-DK-pair dev与WikiSQL-pair dev上的AUC、$\tau$与$r_s$。从整体趋势看，图匹配网络方法在四个集合上均取得最强或接近最强的判别效果，并且在跨域数据集上保持稳定优势。尤其在WikiSQL-pair dev上，得益于结构较为规整且schema信息充分，图匹配网络能够将“结构一致/不一致”映射为相对稳定的距离分布，从而得到极高的AUC与排序相关性。与此同时，Test Suite Accuracy在可执行数据库场景下通常具有很强的AUC，但在某些结构型陷阱上会出现不可消除的假阳性，例如冗余JOIN、外键约束导致的输出偶合。这类样本往往是评估器在工业应用中最希望避免的误判类型 \citep{zhong2020semantic}。
+表\ref{tab:results}展示了不同方法在Spider-pair dev、BIRD-pair dev、Spider-DK-pair dev 与 WikiSQL pair dev上的AUC、$\tau$与$r_s$。从整体趋势看，图匹配网络方法在四个集合上均取得最强或接近最强的判别效果，并且在跨域数据集上保持稳定优势。尤其在WikiSQL-pair dev上，得益于结构较为规整且schema信息充分，图匹配网络能够将“结构一致/不一致”映射为相对稳定的距离分布，从而得到极高的AUC与排序相关性。与此同时，Test Suite Accuracy在可执行数据库场景下通常具有很强的AUC，但在某些结构型陷阱上会出现不可消除的假阳性，例如冗余JOIN、外键约束导致的输出偶合。这类样本往往是评估器在工业应用中最希望避免的误判类型 \citep{zhong2020semantic}。
 
 \begin{table*}[h!]
 \scriptsize
 \renewcommand{\arraystretch}{1.2}
-    \centering
-    \resizebox{\textwidth}{!}{
-    \begin{tabular}{|l|l|ccc|ccc|ccc|ccc|}
-        \hline
-        \multirow{3}{*}{\textbf{Method Type}} & \multirow{3}{*}{\textbf{Method}} & \multicolumn{12}{c|}{\textbf{Dataset}} \\
-        \cline{3-14}
-        & & \multicolumn{3}{c|}{\textbf{Spider-pair dev}} & \multicolumn{3}{c|}{\textbf{BIRD-pair dev}} & \multicolumn{3}{c|}{\textbf{Spider-DK-pair dev}} & \multicolumn{3}{c|}{\textbf{WikiSQL-pair dev}} \\
-        \cline{3-14}
-        & & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} & \textbf{AUC} & \textbf{$\tau$} & \textbf{$r_s$} \\
-        \hline
-        \multirow{4}{*}{Matching-based} & CrystalBLEU & 0.6721 & 0.2424 & 0.2966 & 0.7617 & 0.3130 & 0.3831 & 0.7364 & 0.2963 & 0.3627 & 0.7095 & 0.2869 & 0.3373 \\
-                                        & CodeBLEU (with ROT) & 0.8395 & 0.4852 & 0.5864 & 0.7776 & 0.3917 & 0.4796 & 0.7489 & 0.3241 & 0.3852 & 0.6425 & 0.1884 & 0.2270 \\
-                                        & ASTPM & 0.8281 & 0.4824 & 0.5718 & 0.8038 & 0.3683 & 0.4457 & 0.8712 & 0.4838 & 0.5723  & 0.6658 & 0.2284 & 0.2667 \\
-                                        & RelPM & 0.8442 & 0.5028 & 0.5967 & 0.8357 & 0.4054 & 0.4927 & 0.8872 & 0.4929 & 0.5959 & 0.7419  & 0.3427 & 0.3910 \\
-        \hline
-        \multirow{3}{*}{Pre-trained Model-based} & CodeBertScore & 0.7044 & 0.2877 & 0.3522 & 0.7405 & 0.2875 & 0.3521 &  0.7522 & 0.3160 & 0.3869 & 0.6707 & 0.2216 & 0.2713 \\
-                                                & CodeScore & 0.8637 & 0.5123 & 0.6268 & 0.8051 & 0.4296 & 0.5257 & 0.7107 & 0.2643 & 0.3233 & - & - & - \\
-                                                & G-eval (GPT-4) & 0.6386 & 0.3504 & 0.3504 & 0.7042 & 0.3685 & 0.3685 & 0.7212 & 0.4103 & 0.4103 & 0.6139 & 0.2857 & 0.2857 \\
-        \hline 
-        Equivalence Verifier-based & SPES & 0.7109 & 0.4805 & 0.4805 & 0.7496 & 0.5565 & 0.5565 & 0.7577 & 0.5805 & 0.5805 & 0.6083 & 0.2103 & 0.2103 \\
-        \hline
-        Execution Accuracy-based &  Test Suite & 0.9637 & \textbf{0.9316} & \textbf{0.9316} & 0.9267 & \textbf{0.8994} & \textbf{0.8994} & 0.9277 & \textbf{0.8958} & \textbf{0.8958} & - & - & - \\
-        \hline
-        GNN & FuncEvalGMN & \textbf{0.9750} & 0.8529 & 0.8529 & \textbf{0.9272} & 0.7563 & 0.7563 & \textbf{0.9753} & 0.8741 & 0.8741 & \textbf{0.9910} & \textbf{0.9155} & \textbf{0.9155} \\
-        \hline
-    \end{tabular}
-    }
-    \caption{四个dev数据集上的总体性能对比}
-    \label{tab:results}
+\centering
+\resizebox{\textwidth}{!}{
+\begin{tabular}{|l|ccc|ccc|ccc|ccc|}
+\hline
+\multirow{3}{*}{Method} & \multicolumn{12}{c|}{Dataset} \\
+\cline{2-13}
+& \multicolumn{3}{c|}{Spider-pair dev} & \multicolumn{3}{c|}{BIRD-pair dev} & \multicolumn{3}{c|}{Spider-DK-pair dev} & \multicolumn{3}{c|}{WikiSQL-pair dev} \\
+\cline{2-13}
+& AUC & $\tau$ & $r_s$ & AUC & $\tau$ & $r_s$ & AUC & $\tau$ & $r_s$ & AUC & $\tau$ & $r_s$ \\
+\hline
+CrystalBLEU & 0.6721 & 0.2424 & 0.2966 & 0.7617 & 0.3130 & 0.3831 & 0.7364 & 0.2963 & 0.3627 & 0.7095 & 0.2869 & 0.3373 \\
+CodeBLEU (with ROT) & 0.8395 & 0.4852 & 0.5864 & 0.7776 & 0.3917 & 0.4796 & 0.7489 & 0.3241 & 0.3852 & 0.6425 & 0.1884 & 0.2270 \\
+ASTPM & 0.8281 & 0.4824 & 0.5718 & 0.8038 & 0.3683 & 0.4457 & 0.8712 & 0.4838 & 0.5723 & 0.6658 & 0.2284 & 0.2667 \\
+RelPM & 0.8442 & 0.5028 & 0.5967 & 0.8357 & 0.4054 & 0.4927 & 0.8872 & 0.4929 & 0.5959 & 0.7419 & 0.3427 & 0.3910 \\
+\hline
+CodeBertScore & 0.7044 & 0.2877 & 0.3522 & 0.7405 & 0.2875 & 0.3521 & 0.7522 & 0.3160 & 0.3869 & 0.6707 & 0.2216 & 0.2713 \\
+CodeScore & 0.8637 & 0.5123 & 0.6268 & 0.8051 & 0.4296 & 0.5257 & 0.7107 & 0.2643 & 0.3233 & - & - & - \\
+\hline
+G-eval (GPT-4) & 0.6386 & 0.3504 & 0.3504 & 0.7042 & 0.3685 & 0.3685 & 0.7212 & 0.4103 & 0.4103 & 0.6139 & 0.2857 & 0.2857 \\
+\hline
+SPES & 0.7109 & 0.4805 & 0.4805 & 0.7496 & 0.5565 & 0.5565 & 0.7577 & 0.5805 & 0.5805 & 0.6083 & 0.2103 & 0.2103 \\
+\hline
+Test Suite & 0.9637 & \textbf{0.9316} & \textbf{0.9316} & 0.9267 & \textbf{0.8994} & \textbf{0.8994} & 0.9277 & \textbf{0.8958} & \textbf{0.8958} & - & - & - \\
+\hline
+FuncEvalGMN & \textbf{0.9750} & 0.8529 & 0.8529 & \textbf{0.9272} & 0.7563 & 0.7563 & \textbf{0.9753} & 0.8741 & 0.8741 & \textbf{0.9910} & \textbf{0.9155} & \textbf{0.9155} \\
+\hline
+\end{tabular}
+}
+\caption{四个dev数据集上的总体性能对比}
+\label{tab:results}
 \end{table*}
 
-从表\ref{tab:results}可以看到：RelPM在Matching-based组内整体最强，优于ASTPM与CodeBLEU，即便使用ROT替换AST，说明RelNode的逻辑计划视角确实能缓解语法差异导致的假阴性；但规则匹配仍难以覆盖复杂等价改写，例如多步重写导致的结构对齐漂移，因此在总体上仍落后于显式跨图交互的GNN方法。CrystalBLEU忽略结构信息，表现最弱，符合“SQL不是普通文本”的直觉 \citep{ren2020codebleu, eghbali2022crystalbleu}。
+从表\ref{tab:results}可以看到：RelPM在匹配类组内整体最强，优于ASTPM与CodeBLEU，即便使用ROT替换AST，说明RelNode的逻辑计划视角确实能缓解语法差异导致的假阴性；但规则匹配仍难以覆盖复杂等价改写，例如多步重写导致的结构对齐漂移，因此在总体上仍落后于显式跨图交互的GNN方法。CrystalBLEU将SQL直接视为文本忽略结构信息，表现最弱\citep{ren2020codebleu, eghbali2022crystalbleu}。
 
 CodeBERTScore与CodeScore提供了较强的语义比较能力，但其输入形式通常是线性token序列或拼接序列，难以显式建模SQL执行结构与跨图对齐关系 \citep{zhou2023codebertscore, feng-etal-2020-codebert, dong2023codescore}。因此在Spider-pair dev上虽能取得可观AUC，但在BIRD等结构更复杂且分布差异更大的集合上更容易退化。G-eval（GPT-4裁判）在整体上并未取得优势，反映出直接使用大语言模型做裁判在大规模一致性评估时可能受到提示敏感性与边界逻辑误判影响 \citep{liu2023gevalnlgevaluationusing, mcaleese2024llmcriticshelpcatch}。
 
@@ -93,18 +91,23 @@ SPES通过符号化与包含关系验证来判定等价，但对SQL关键字覆�
 \section{跨域泛化分析}
 \label{sec:ch6_generalization}
 
-跨域泛化的关键难点在于：BIRD与Spider在关键词结构分布上有显著差异，尤其是JOIN与WHERE的占比更高（表\ref{tab:keyword_performance_new}），意味着更多多表连接、更多过滤条件、更高组合复杂度 \citep{li2024can, yu2018spider}。在这种情况下，评估器需要对冗余JOIN、连接键差异、过滤范围变化等更细粒度语义差异保持敏感，同时又要识别连接顺序变化、子查询/连接互换等等价改写。
+跨域泛化是评估器能否用于实际场景的关键因素。真实应用中的数据库模式、字段命名、查询结构和业务约束往往与训练数据存在差异。若评估器只能在单一公开数据集上取得较好结果，而难以迁移到其他 SQL 分布，其实际应用价值将受到限制。因此，本文进一步在 BIRD-pair、Spider-DK-pair 和 WikiSQL-pair 三类跨域测试集上评估 FuncEvalGMN 的泛化能力。
 
-表\ref{tab:results}显示：在BIRD-pair dev上，Test Suite与图匹配网络的AUC接近，而在Spider-DK-pair dev与WikiSQL-pair dev上图匹配网络保持强优势。一个关键解释是：Spider-DK的知识扰动更易导致语义层差异，例如条件范围、实体约束变化，而这些差异往往能在RelNode结构与字段流中体现；WikiSQL结构更简单，RelNode图的对齐与差异定位更加直接。BIRD则兼具结构复杂与领域多样的特点，在部分极难样本上仍可能出现评估退化，后文难度分层分析与案例分析将进一步讨论。
+三类跨域测试集分别对应不同类型的分布差异。BIRD-pair dev 更接近真实业务场景，包含更多复杂查询；从关键词结构分布看，BIRD 与 Spider 存在显著差异，尤其是 WHERE 和 JOIN 占比更高（表\ref{tab:keyword_performance_new}），意味着更多过滤条件、多表连接和更高组合复杂度 \citep{li2024can, yu2018spider}。在这类场景中，评估器不仅需要对冗余 JOIN、连接键差异和过滤范围变化等细粒度语义差异保持敏感，还需要识别连接顺序变化、子查询与连接互换等功能等价改写。Spider-DK-pair dev 在 Spider 基础上引入领域知识扰动和语义表达变化，主要用于考察模型对语义偏移的鲁棒性；WikiSQL-pair dev 以简单单表查询为主，主要用于验证模型能否从复杂多表场景迁移到结构更简单的表格查询场景。通过这三类数据集，可以从复杂结构、语义扰动和简单查询三个角度检验评估器的跨域适应能力。
+
+表\ref{tab:results}显示，FuncEvalGMN 在不同跨域数据集上均表现出一定泛化能力。在 WikiSQL-pair dev 上，模型取得最高 AUC，说明当 SQL 结构较简单时，基于逻辑执行计划的图匹配能够较稳定地识别功能正确性。在 Spider-DK-pair dev 上，模型同样保持较高 AUC，说明其并不完全依赖特定数据集中的自然语言问题表达，而是能够从 SQL 结构本身捕捉功能差异。相比之下，BIRD-pair dev 更具挑战性，Test Suite 与图匹配网络的 AUC 较为接近。这一现象与 BIRD 的结构复杂性和领域多样性有关：复杂多表连接、领域值分布和过滤条件组合会增加图结构对齐难度，使部分极难样本仍可能出现评估退化。即便如此，FuncEvalGMN 能够在不执行 SQL 的条件下取得接近甚至略优于执行类指标的 AUC，仍说明本文方法具有较强的跨域应用潜力。
+
+总体来看，本文方法的泛化性主要体现在三个层面。第一，FuncEvalGMN 不绑定特定 SQL 生成模型，可用于评估不同大语言模型、代码生成模型或提示策略生成的 SQL。第二，模型在评估推理阶段不依赖具体数据库实例数据，而是基于 schema 信息和逻辑执行计划构图，因此具备迁移到新数据库领域和私域数据库场景的基础。第三，模型可以先在通用数据集上学习 SQL 结构匹配规律，再结合少量私域标注样本继续微调，以适应特定业务场景中的字段命名习惯、查询模式和常见错误类型。
+
+同时，本文方法的当前验证范围也需要明确。FuncEvalGMN 的输入 SQL 需要能够被解析为规范化逻辑执行计划，其功能正确性判断主要依赖 SQL 中显式体现的表、列、算子和结构关系。对于更强依赖具体数据分布、隐含业务规则、数据库方言或复杂事务语义的场景，本文尚未进行系统实验展开。这并不意味着方法不能扩展到这些场景，而是说明本文首先在标准 Text-to-SQL 评估场景下验证了基于逻辑执行结构和图匹配网络进行功能正确性判断的可行性；面向更复杂 SQL 场景的适配与扩展，可作为后续研究的重要方向。
+
 
 \section{关键结构分析}
 \label{sec:ch6_keyword_analysis}
 
 SQL功能不一致的高发点往往集中在三类结构：JOIN、嵌套和GROUP BY。JOIN涉及连接条件、冗余连接、连接键遗漏或错误；嵌套涉及子查询作用域、相关子查询、EXISTS/IN语义差异；GROUP BY涉及分组粒度、HAVING/WHERE过滤位置、聚合函数与distinct处理。因此仅报告总体AUC不足以说明评估器是否真正理解SQL语义，需要对关键结构进行分层评估。
 
-图\ref{fig:keyword_performance}汇总了JOIN、嵌套、GROUP BY三类查询上的AUC对比。总体趋势为：在JOIN相关查询上，图匹配网络方法的AUC在多个测试集上保持领先，尤其能处理“冗余JOIN导致执行输出一致”的陷阱，这是执行型test suite难以完全避免的典型误判场景。在嵌套与GROUP BY上，Test Suite通常更强或相近，表明当数据库可用且测试套件覆盖充分时，执行判别对语义差异仍非常敏感；但在真实数据库不可用或测试数据库难以维护时，图匹配网络提供了更具可迁移性的无数据库依赖评估路径 \citep{zhong2020semantic}。
-
-\begin{figure*}[ht]
+\begin{figure*}[htbp]
     \centering
     \begin{minipage}{0.324\textwidth}
         \centering
@@ -127,9 +130,9 @@ SQL功能不一致的高发点往往集中在三类结构：JOIN、嵌套和GROU
    \label{fig:keyword_performance}
 \end{figure*}
 
-表\ref{tab:performance_comparison}给出三类结构在Spider-pair dev、BIRD-pair dev与Spider-DK-pair dev上的详细对比。可以看到：JOIN类查询中图匹配网络在三套数据上AUC均较高；嵌套与GROUP BY在BIRD上更难，图匹配网络的相关性会出现明显下降，这与BIRD的高复杂度、多领域值分布与更重的JOIN/WHERE组合有关 \citep{li2024can}。这一现象提示：当SQL出现大量领域值、复杂谓词与多表连接时，单纯依赖结构与字段流的图表示仍可能需要更丰富的schema类型信息与更覆盖hard cases的训练样本。
 
-\begin{table*}[ht!]
+
+\begin{table*}[htbp]
     \centering
     \scriptsize
     \resizebox{\textwidth}{!}{
@@ -156,14 +159,20 @@ SQL功能不一致的高发点往往集中在三类结构：JOIN、嵌套和GROU
     \label{tab:performance_comparison}
 \end{table*}
 
+
+
+图\ref{fig:keyword_performance}汇总了JOIN、嵌套、GROUP BY三类查询上的AUC对比。总体趋势为：在JOIN相关查询上，图匹配网络方法的AUC在多个测试集上保持领先，尤其能处理“冗余JOIN导致执行输出一致”的陷阱，这是执行型test suite难以完全避免的典型误判场景。在嵌套与GROUP BY上，Test Suite通常更强或相近，表明当数据库可用且测试套件覆盖充分时，执行判别对语义差异仍非常敏感；但在真实数据库不可用或测试数据库难以维护时，图匹配网络提供了更具可迁移性的无数据库依赖评估路径 \citep{zhong2020semantic}。
+
+表\ref{tab:performance_comparison}给出三类结构在Spider-pair dev、BIRD-pair dev与Spider-DK-pair dev上的详细对比。可以看到：JOIN类查询中图匹配网络在三套数据上AUC均较高；嵌套与GROUP BY在BIRD上更难，图匹配网络的相关性会出现明显下降，这与BIRD的高复杂度、多领域值分布与更重的JOIN/WHERE组合有关 \citep{li2024can}。这一现象提示：当SQL出现大量领域值、复杂谓词与多表连接时，单纯依赖结构与字段流的图表示仍可能需要更丰富的schema类型信息与更覆盖hard cases的训练样本。
+
+
 \section{难度分层分析}
 \label{sec:ch6_difficulty}
 
 Text-to-SQL数据集通常按SQL复杂度划分为Easy、Medium、Hard与Extra Hard。复杂度越高，往往意味着更多JOIN、嵌套与聚合结构组合，也意味着等价改写空间更大、误判风险更高。因此需要检验评估器在不同难度层的稳定性，尤其是面对结构差异显著但语义一致的hard positive，以及结构相近但语义细微不同的hard negative。
 
-表\ref{tab:difficulty_comparison}给出了Spider-pair dev、BIRD-pair dev与Spider-DK-pair dev三套数据在不同难度层上的对比。一个重要现象是：在Spider-pair dev上，各难度层AUC均较高，说明在同分布跨库设置下，图匹配网络能较稳定地学习“结构-语义一致性”的映射；但在BIRD-pair dev上，Hard层出现明显下降，这与BIRD中多表复杂连接、值域与领域知识差异更大有关 \citep{li2024can}。与此同时，Test Suite在Hard层通常仍能保持较强判别力，体现出当数据库执行覆盖足够时，执行型方法对高复杂度语义差异具有天然优势；但其仍难以彻底规避某些结构陷阱，例如冗余JOIN导致的输出偶合，而这类陷阱恰恰是评估器在工业场景最需要规避的误判。
 
-\begin{table*}[ht]
+\begin{table*}[htbp]
     \centering
     \scriptsize
     \resizebox{\textwidth}{!}{
@@ -193,12 +202,16 @@ Text-to-SQL数据集通常按SQL复杂度划分为Easy、Medium、Hard与Extra H
     \label{tab:difficulty_comparison}
 \end{table*}
 
+
+表\ref{tab:difficulty_comparison}给出了Spider-pair dev、BIRD-pair dev与Spider-DK-pair dev三套数据在不同难度层上的对比。一个重要现象是：在Spider-pair dev上，各难度层AUC均较高，说明在同分布跨库设置下，图匹配网络能较稳定地学习“结构-语义一致性”的映射；但在BIRD-pair dev上，Hard层出现明显下降，这与BIRD中多表复杂连接、值域与领域知识差异更大有关 \citep{li2024can}。与此同时，Test Suite在Hard层通常仍能保持较强判别力，体现出当数据库执行覆盖足够时，执行型方法对高复杂度语义差异具有天然优势；但其仍难以彻底规避某些结构陷阱，例如冗余JOIN导致的输出偶合，而这类陷阱恰恰是评估器在工业场景最需要规避的误判。
+
+
 \section{消融实验分析}
 \label{sec:ch6_ablation}
 
 为验证关键设计是否必要，本节将图构建与训练策略逐步叠加：（0）AST图匹配；（1）RelNode图匹配；（2）在RelNode上加入逻辑流与数据流；（3）Separated PE；（4）Global PE；（5）GraphCL预训练。该路线对应“表示更语义化、对齐更结构化、训练更可泛化”的逐层增强思路 \citep{li2019graph, dwivedi2021graph, you2020graph}。
 
-表\ref{tab:ablation_studies}显示：从AST到RelNode带来显著提升，说明逻辑执行计划视角能更好缓解语法差异；加入逻辑流与数据流继续提升，说明仅靠树结构边不足以捕获字段传递与子句执行顺序等关键信息；Separated PE收益不明显甚至略降，反映在两张图内各自编码位置并不能形成有效的跨图对齐归纳偏置；而Global PE带来明显增益，说明通过连接Rels与seed节点形成合并图计算RWPE确实能让潜在匹配子结构在位置空间更接近，从而辅助跨图注意力的稳定对齐；最后GraphCL预训练提供额外提升，表明在标签稀缺与跨域迁移场景下，对比学习能增强表示鲁棒性 \citep{you2020graph}。
+表\ref{tab:ablation_studies}显示从AST到RelNode带来显著提升，说明逻辑执行计划视角能更好缓解语法差异；加入逻辑流与数据流继续提升，说明仅靠树结构边不足以捕获字段传递与子句执行顺序等关键信息；Separated PE收益不明显甚至略降，反映在两张图内各自编码位置并不能形成有效的跨图对齐归纳偏置；而Global PE带来明显增益，说明通过连接Rels与seed节点形成合并图计算RWPE确实能让潜在匹配子结构在位置空间更接近，从而辅助跨图注意力的稳定对齐；最后GraphCL预训练提供额外提升，表明在标签稀缺与跨域迁移场景下，对比学习能增强表示鲁棒性 \citep{you2020graph}。
 
 \begin{table}[htbp]
 \centering
@@ -228,7 +241,7 @@ Text-to-SQL数据集通常按SQL复杂度划分为Easy、Medium、Hard与Extra H
 \label{tab:ablation_studies}
 \end{table}
 
-图\ref{fig:auc_trends}给出了不同实验设置在测试集上的AUC随epoch变化趋势。可以观察到：ASTGM曲线整体偏低且提升缓慢，说明仅靠AST结构难以捕获SQL语义；RelNodeGM从更高起点出发并更快收敛，说明逻辑计划具有更强的语义对齐先验；加入逻辑/数据流后在中后期更稳定；Separated PE在早期波动较大且后期出现回落，呈现一定过拟合迹象；Global PE则呈现更平滑的上升与更高的稳定平台；GraphCL预训练能进一步提升最终平台并加快收敛，说明对比学习增强了表示的鲁棒性与跨图一致性 \citep{you2020graph, dwivedi2021graph}。该图从训练动态角度印证了消融表\ref{tab:ablation_studies}中的结论：有效的跨图结构归纳偏置与无监督预训练是提升泛化的关键。
+图\ref{fig:auc_trends}给出了不同实验设置在测试集上的AUC随epoch变化趋势。可以观察到ASTGM曲线整体偏低且提升缓慢，说明仅靠AST结构难以捕获SQL语义；RelNodeGM从更高起点出发并更快收敛，说明逻辑计划具有更强的语义对齐先验；加入逻辑/数据流后在中后期更稳定；Separated PE在早期波动较大且后期出现回落，呈现一定过拟合迹象；Global PE则呈现更平滑的上升与更高的稳定平台；GraphCL预训练能进一步提升最终平台并加快收敛，说明对比学习增强了表示的鲁棒性与跨图一致性 \citep{you2020graph, dwivedi2021graph}。该图从训练动态角度印证了消融表\ref{tab:ablation_studies}中的结论，即有效的跨图结构归纳偏置与无监督预训练是提升泛化的关键。
 
 \begin{figure*}[htbp]
     \centering
@@ -240,7 +253,7 @@ Text-to-SQL数据集通常按SQL复杂度划分为Easy、Medium、Hard与Extra H
 \section{生成模型评估分析}
 \label{sec:ch6_codelm_eval}
 
-评估器的另一个核心用途是：在无需维护测试数据库的条件下，对不同代码模型生成SQL的质量进行快速对比。在工业迭代中，这类离线评估通常用于模型选择、回归检测与数据闭环。
+评估器的另一个核心用途是在无需维护测试数据库的条件下，对不同代码模型生成SQL的质量进行快速对比。在工业迭代中，这类离线评估通常用于模型选择、回归检测与数据闭环。
 
 图\ref{fig:codelm}展示了在Spider数据上，使用三种指标（图匹配网络、Test Suite与Execution Accuracy）对若干代码模型输出进行评估的结果。为了与其他指标范围对齐，图匹配网络输出的原始距离分数可通过线性或截断归一化映射到$[0,1]$区间，使得不同指标在同一坐标系下可比较。整体上，该评估器能够给出与执行型指标趋势一致但更稳定的排序信号，并且不需要真实数据库维护成本，这对大规模评估或无法获得真实数据分布的场景尤为重要 \citep{yu2018spider, zhong2020semantic}。
 
@@ -256,7 +269,7 @@ Text-to-SQL数据集通常按SQL复杂度划分为Easy、Medium、Hard与Extra H
 
 图\ref{fig:join_false_positive}展示了一个典型假阳性：预测SQL引入了额外的JOIN，但由于测试套件生成的数据满足外键或引用完整性，即Documents表中的template\_id全部能在Templates表中找到，因此两条SQL在测试数据上的输出一致，从而被执行型指标误判为等价。然而从语义上看，两条SQL的计数对象不同：一条是Documents中出现过的template\_id总数，另一条是在Templates中存在匹配记录的template\_id总数；当数据库中出现Documents含有孤立template\_id的情况时，两者输出将不同。这类误判并非简单增加测试用例就能完全消除，因为它依赖于schema约束与数据分布的组合结构，在工业库中往往难以穷尽覆盖 \citep{zhong2020semantic}。
 
-除了冗余JOIN，test suite还可能在分组粒度差异或过滤范围差异上出现输出偶合。图\ref{fig:case1}与图\ref{fig:case2}给出了两类示例：其共同特征是两条SQL在增强数据库上输出一致，但只要数据分布发生轻微变化，例如存在缺失关联记录，或同一id跨多个country出现但单个(country,id)频次不足阈值，输出就会分叉，从而暴露语义不等价。这些案例说明：执行型方法在无真实数据分布假设的条件下仍存在覆盖盲区，因此将结构语义信息编码进评估器、并以跨图匹配的方式显式对齐关键算子与字段，有助于补足此类盲区。
+除了冗余JOIN，test suite还可能在分组粒度差异或过滤范围差异上出现输出偶合。图\ref{fig:case1}与图\ref{fig:case2}给出了两类示例。其共同特征是两条SQL在增强数据库上输出一致，但只要数据分布发生轻微变化，例如存在缺失关联记录，或同一id跨多个country出现但单个(country,id)频次不足阈值，输出就会分叉，从而暴露语义不等价。这些案例说明执行型方法在无真实数据分布假设的条件下仍存在覆盖盲区，因此将结构语义信息编码进评估器、并以跨图匹配的方式显式对齐关键算子与字段，有助于补足此类盲区。
 
 \begin{figure}[t]
   \centering
@@ -308,13 +321,13 @@ Text-to-SQL数据集通常按SQL复杂度划分为Easy、Medium、Hard与Extra H
 \section{综合讨论}
 \label{sec:ch6_discussion}
 
-JOIN相关误判在执行型方法中最典型的来源是外键约束导致的冗余JOIN输出偶合，这类结构差异在逻辑计划与字段流中是可见的，例如额外的连接算子与连接键路径，因此图匹配网络能够在跨图注意力中把差异显式编码进图级表示，从而降低假阳性概率；而test suite若数据生成遵循引用完整性，往往很难通过执行输出区分这种差异。图\ref{fig:join_false_positive}与图\ref{fig:keyword_performance}共同解释了该现象：JOIN维度上AUC优势与结构陷阱案例相互印证 \citep{zhong2020semantic}。
+JOIN相关误判在执行型方法中最典型的来源是外键约束导致的冗余JOIN输出偶合，这类结构差异在逻辑计划与字段流中是可见的，例如额外的连接算子与连接键路径，因此图匹配网络能够在跨图注意力中把差异显式编码进图级表示，从而降低假阳性概率；而test suite若数据生成遵循引用完整性，往往很难通过执行输出区分这种差异。图\ref{fig:join_false_positive}与图\ref{fig:keyword_performance}共同解释了该现象，即JOIN维度上AUC优势与结构陷阱案例相互印证 \citep{zhong2020semantic}。
 
-BIRD拥有更强的领域多样性与更复杂的值分布，复杂谓词与多表连接组合更频繁（表\ref{tab:keyword_performance_new}），因此仅靠结构对齐可能不足以覆盖所有语义差异来源，例如类型转换、空值语义、字符串比较、隐式类型提升、以及依赖值域的边界条件等。图\ref{fig:funcevalgmn_fp}与图\ref{fig:funcevalgmn_fn}给出的两类误判恰好对应这两种缺口：缺少schema类型信息导致假阳性，缺少hard样本覆盖导致假阴性。数值上，这会在BIRD Hard层体现为AUC下降（表\ref{tab:difficulty_comparison}），而在Spider同分布下这种问题较少暴露。因而在面向更复杂工业场景时，需要进一步引入更丰富的schema约束与更强的hard case数据生成策略 \citep{li2024can}。
+BIRD拥有更强的领域多样性与更复杂的值分布，复杂谓词与多表连接组合更频繁（表\ref{tab:keyword_performance_new}），因此仅靠结构对齐可能不足以覆盖所有语义差异来源，例如类型转换、空值语义、字符串比较、隐式类型提升、以及依赖值域的边界条件等。图\ref{fig:funcevalgmn_fp}与图\ref{fig:funcevalgmn_fn}给出的两类误判恰好对应这两种缺口，即缺少schema类型信息导致假阳性，缺少hard样本覆盖导致假阴性。数值上，这会在BIRD Hard层体现为AUC下降（表\ref{tab:difficulty_comparison}），而在Spider同分布下这种问题较少暴露。因而在面向更复杂工业场景时，需要进一步引入更丰富的schema约束与更强的hard case数据生成策略 \citep{li2024can}。
 
 从训练曲线（图\ref{fig:auc_trends}）与消融实验（表\ref{tab:ablation_studies}）可见，Separated PE难以形成稳定增益，而Global PE显著提升。其原因在于：Global PE通过跨图连接Rels与seed节点形成合并图，RWPE在共享位置空间中对潜在匹配子结构产生更强的对齐归纳偏置，使跨图注意力更容易聚焦到结构角色相近的节点；GraphCL则通过增强视图对齐提升表示鲁棒性，减轻标签稀缺与跨域迁移带来的不稳定，使得最终AUC平台更高且更快收敛 \citep{dwivedi2021graph, you2020graph}。
 
 \section{本章小结}
 \label{sec:ch6_summary}
 
-本章从总体性能、跨域泛化、关键结构、难度分层、消融实验、生成模型评估和误判案例等角度对实验结果进行了系统分析。表\ref{tab:results}给出了四个dev集合上的总体性能对比；图\ref{fig:keyword_performance}与表\ref{tab:performance_comparison}从JOIN、嵌套和GROUP BY三类关键结构刻画细粒度差异；表\ref{tab:difficulty_comparison}展示不同难度层的稳定性变化；表\ref{tab:ablation_studies}与图\ref{fig:auc_trends}说明结构表示、全局位置编码与对比学习预训练对性能提升的贡献；图\ref{fig:codelm}展示了评估器用于比较不同代码模型输出质量的能力；图\ref{fig:case1}、图\ref{fig:case2}与图\ref{fig:fn_ts}分析了test suite的典型误判来源；图\ref{fig:funcevalgmn_fp}与图\ref{fig:funcevalgmn_fn}总结了评估器自身在类型信息缺失与hard样本覆盖不足时的误判模式。下一章将进一步总结方法局限与未来改进方向。
+本章从总体性能、跨域泛化、关键结构、难度分层、消融实验、生成模型评估和误判案例等角度对实验结果进行了系统分析。表\ref{tab:results}给出了四个dev集合上的总体性能对比；图\ref{fig:keyword_performance}与表\ref{tab:performance_comparison}从JOIN、嵌套和GROUP BY三类关键结构刻画细粒度差异；表\ref{tab:difficulty_comparison}展示不同难度层的稳定性变化；表\ref{tab:ablation_studies}与图\ref{fig:auc_trends}说明结构表示、全局位置编码与对比学习预训练对性能提升的贡献；图\ref{fig:codelm}展示了评估器用于比较不同代码模型输出质量的能力；图\ref{fig:case1}、图\ref{fig:case2}与图\ref{fig:fn_ts}分析了test suite的典型误判来源；图\ref{fig:funcevalgmn_fp}与图\ref{fig:funcevalgmn_fn}总结了评估器自身在类型信息缺失与复杂样本覆盖不足时的误判模式。

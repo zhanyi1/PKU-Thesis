@@ -1,12 +1,12 @@
 \chapter{数据集构建}
 \label{sec:ch5_dataset}
 
-本章介绍用于训练与评估SQL功能一致性度量的配对数据集构建流程。目标是在不依赖真实业务数据库的前提下，构造规模足够、结构多样、标签可信的SQL对样本，使模型能够学习“生成SQL与参考SQL是否功能等价”的判别规律，并在跨数据集场景下保持可迁移性。本文以Text-to-SQL经典基准Spider为起点 \citep{yu2018spider}，通过大语言模型生成预测SQL，再将预测SQL与参考SQL配对形成样本；随后结合执行/测试套件、模型判别与人工核验的多阶段标注策略 \citep{zhong2020semantic, liu2023gevalnlgevaluationusing}，得到高质量的二分类标签。除Spider域内验证集外，为检验跨域泛化能力，本文进一步在Spider-DK、BIRD与WikiSQL等数据集上构造测试集 \citep{gan2021exploringunderexploredlimitationscrossdomain, li2024can, zhongSeq2SQL2017}。
+本章介绍用于训练与评估SQL功能正确性度量的配对数据集构建流程。目标是在不依赖真实业务数据库的前提下，构造规模足够、结构多样、标签可信的SQL对样本，使模型能够学习“生成SQL与参考SQL是否功能等价”的判别规律，并在跨数据集场景下保持可迁移性。本文以Text-to-SQL经典基准Spider为起点 \citep{yu2018spider}，通过大语言模型生成预测SQL，再将预测SQL与参考SQL配对形成样本；随后结合执行/测试套件、模型判别与人工核验的多阶段标注策略 \citep{zhong2020semantic, liu2023gevalnlgevaluationusing}，得到高质量的二分类标签。除Spider域内验证集外，为检验跨域泛化能力，本文进一步在Spider-DK、BIRD与WikiSQL等数据集上构造测试集 \citep{gan2021exploringunderexploredlimitationscrossdomain, li2024can, zhongSeq2SQL2017}。
 
 \section{样本定义}
 \label{sec:ch5_overview}
 
-每条样本由四个核心部分组成：（1）Prompt：由自然语言问题与数据库DDL/Schema信息组成的输入提示；（2）SQL对：由参考SQL（gold）与预测SQL（pred）构成；（3）标签 $y\in\{0,1\}$：表示两条SQL是否在功能层面一致；（4）元信息：包括来源数据集、数据库ID、生成模型来源、难度等级等，用于后续统计分析与分层评估。整体处理流程如图\ref{fig:dataset}所示：先由大语言模型生成预测SQL并与参考SQL配对，再经过标签修正与校验步骤得到最终功能一致性标注。该流程的设计动机在于，仅靠执行输出容易产生假阳性，而仅靠文本匹配又会产生大量假阴性，因此需要更稳健的多阶段标注与核验 \citep{zhong2020semantic}。
+每条样本由四个核心部分组成：（1）Prompt：由自然语言问题与数据库DDL/Schema信息组成的输入提示；（2）SQL对：由参考SQL（gold）与预测SQL（pred）构成；（3）标签 $y\in\{0,1\}$：表示两条SQL是否在功能层面一致；（4）元信息：包括来源数据集、数据库ID、生成模型来源、难度等级等，用于后续统计分析与分层评估。整体处理流程如图\ref{fig:dataset}所示：先由大语言模型生成预测SQL并与参考SQL配对，再经过标签修正与校验步骤得到最终功能正确性标注。该流程的设计动机在于，仅靠执行输出容易产生假阳性，而仅靠文本匹配又会产生大量假阴性，因此需要稳健的多阶段标注与核验 \citep{zhong2020semantic}。
 
 \begin{figure*}[t]
     \centering
@@ -18,25 +18,19 @@
 \section{Spider-pair训练集}
 \label{sec:ch5_spider_train}
 
-\noindent 来源与划分。
-Spider数据集包含$10,181$个查询与$5,693$条复杂SQL，覆盖$200$个数据库与$138$个领域 \citep{yu2018spider}。本文沿用Spider的跨库划分设置：从训练库集合中抽取约$8,659$条样本作为生成与配对的基础，形成训练SQL对数据（Spider-pair train）。这种按数据库划分的策略能够避免训练/测试在同库上的信息泄露，使模型更贴近“跨数据库泛化”的真实需求。
+Spider数据集包含$10,181$个查询与$5,693$条复杂SQL，覆盖$200$个数据库与$138$个领域 \citep{yu2018spider}。本文沿用Spider的跨库划分设置：从训练库集合中抽取约$8,659$条样本作为生成与配对的基础，形成训练SQL对数据（Spider-pair train）。这种按数据库划分的策略能够避免训练/测试在同库上的信息泄露，使模型更贴近“跨数据库泛化”的需求。
 
-\noindent Prompt构造。
 为了让大语言模型在无额外上下文时仍能生成可执行SQL，本文将每个样本对应数据库的表结构以Markdown格式展开，包含表名、列名、列类型与主键信息，并与自然语言问题拼接形成Prompt。该设计与常见Text-to-SQL提示范式一致：模型需要根据问题语义选择相关表与字段并组织查询结构，从而生成预测SQL \citep{yu2018spider}。
 
-\noindent 预测SQL生成与SQL对形成。
 在训练集构建阶段，本文利用多种大语言模型作为生成器产生预测SQL，例如GPT-3.5、GPT-4与CodeLLaMA等。对每个训练样本，将生成SQL与参考SQL配对，得到$(\text{SQL}_{\mathrm{gold}},\text{SQL}_{\mathrm{pred}})$。由于不同模型倾向于产生不同风格的结构改写，如JOIN顺序变化、聚合/排序互换、子查询替换等，混合模型来源可显著提升SQL对分布的多样性，有助于训练评估器识别“语法差异但语义一致/不一致”的关键模式。
 
-\noindent 去重与异常过滤。
 数据清洗阶段本文执行两类过滤：（1）完全重复过滤：当预测SQL与参考SQL文本完全一致时，样本缺乏判别难度，容易导致训练偏置，因此删除；（2）格式/解析异常过滤：明显语法错误、无法解析为有效结构的样本在后续图构建阶段不可用，因此在生成后进行基础清洗。通过上述处理得到规模约18K的Spider-pair train训练集合，与实验设置一致。
 
 \section{测试集构建}
 \label{sec:ch5_testsets}
 
-\noindent Spider-pair dev。
 为评估模型在同一基准但未见数据库上的泛化能力，本文从Spider开发集构建Spider-pair dev，确保其数据库与训练集数据库不重叠 \citep{yu2018spider}。Spider-pair dev用于模型选择、超参数调优与主要结果汇报，能够反映模型对“跨库但同分布”的适应能力。
 
-\noindent 跨域测试集。
 仅在Spider上验证不足以说明评估器在真实场景的可迁移性，因此本文进一步构造三个跨域测试集：
 （1）Spider-DK-pair dev：Spider-DK基于Spider dev引入领域知识约束，以改变问题表达或查询-问题对应关系，从而引入更强语义扰动与分布偏移 \citep{gan2021exploringunderexploredlimitationscrossdomain}；
 （2）BIRD-pair dev：BIRD包含更复杂且更贴近工业的查询与数据库，其SQL结构通常比Spider更复杂 \citep{li2024can}；
@@ -48,7 +42,7 @@ Spider数据集包含$10,181$个查询与$5,693$条复杂SQL，覆盖$200$个数
 
 为了明确测试集的预测SQL来源分布，本文统计了各测试集上不同大语言模型生成的预测SQL数量，如表\ref{tab:llm_queries}所示。该统计不仅用于说明数据规模，也便于后续分析评估器是否对某类生成风格存在偏置，以及在跨域评估时不同模型带来的结构差异程度。
 
-\begin{table*}[t]
+\begin{table*}[htbp]
     \centering
     \begin{tabular}{|l|c|c|c|}
         \hline
@@ -74,15 +68,12 @@ Spider数据集包含$10,181$个查询与$5,693$条复杂SQL，覆盖$200$个数
 \section{标签生成与校验}
 \label{sec:ch5_labeling}
 
-功能一致性标签的获取是数据构建的关键难点：仅依赖执行结果容易产生假阳性，即不同SQL恰好在测试数据上输出一致；而仅依赖文本匹配又会产生大量假阴性，即等价SQL语法不同 \citep{zhong2020semantic}。因此本文采用“测试套件判别 + GPT-4判别 + 人工核验”的多阶段流程，以兼顾规模与可靠性。
+功能正确性标签的获取是数据构建的关键难点：仅依赖执行结果容易产生假阳性，即不同SQL恰好在测试数据上输出一致；而仅依赖文本匹配又会产生大量假阴性，即等价SQL语法不同 \citep{zhong2020semantic}。因此本文采用“测试套件判别 + GPT-4判别 + 人工核验”的多阶段流程，以兼顾规模与可靠性。
 
-\noindent Test Suite判别。
 本文使用\citet{zhong2020semantic}提出的test suite思想，通过对原数据库进行蒸馏与扰动生成多轮增强数据，从而提高覆盖率并区分相邻查询。对每对SQL，在增强数据库上执行并比较输出，允许列置换等无关差异，若两者在全部测试中输出一致则初步标为$1$，否则标为$0$ \citep{zhong2020semantic}。该步骤能高效筛除大量明显不一致样本，但仍可能在外键约束、冗余JOIN等场景下留下错误正例，需要后续校验。
 
-\noindent GPT-4一致性评估。
-考虑到test suite仍可能存在覆盖盲区，本文引入GPT-4作为语义判别器，让其基于两条SQL的结构与逻辑进行一致性判断，输出二值标签$0/1$ \citep{liu2023gevalnlgevaluationusing}。该步骤用于补充识别test suite难以覆盖的语义差异，例如边界条件、分组粒度、冗余连接、子查询语义差异等。
+考虑到test suite可能存在覆盖盲区，本文引入GPT-4作为语义判别器，让其基于两条SQL的结构与逻辑进行一致性判断，输出二值标签$0/1$ \citep{liu2023gevalnlgevaluationusing}。该步骤补充识别test suite难以覆盖的语义差异，例如边界条件、分组粒度、冗余连接、子查询语义差异等。
 
-\noindent 人工核验。
 当test suite与GPT-4评估产生冲突时，将样本提交人工复核，重点检查SQL在逻辑层面是否等价，以及是否存在依赖数据分布才碰巧一致的情况，即典型假阳性，最终给出确认标签。该环节只作用于冲突子集，能以可控代价显著提升整体标签精度。
 
 \section{关键词分布统计}
@@ -90,7 +81,7 @@ Spider数据集包含$10,181$个查询与$5,693$条复杂SQL，覆盖$200$个数
 
 为理解不同数据集的结构差异与评估难点，本文从SQL关键词维度对数据分布进行统计，如表\ref{tab:keyword_performance_new}所示。该表反映了不同数据集在WHERE、JOIN、GROUP BY、子查询、聚合等关键结构上的占比差异：例如BIRD在WHERE与JOIN上占比显著更高，体现更强的多表关联与复杂过滤；Spider与Spider-pair dev具有更高比例的子查询与聚合；WikiSQL则结构更简单且几乎不包含JOIN与复杂嵌套 \citep{yu2018spider, gan2021exploringunderexploredlimitationscrossdomain, li2024can, zhongSeq2SQL2017}。这种结构分布差异直接构成跨域泛化挑战：评估器需要在“结构差异很大但语义可能等价”的样本上保持稳健，也要能在“结构相近但语义细微不同”的边界样本上减少误判。
 
-\begin{table*}[t]
+\begin{table*}[htbp]
     \centering
     \fontsize{7.5pt}{9.5pt}\selectfont
     \begin{tabular}{lccccc}
@@ -122,4 +113,4 @@ Spider数据集包含$10,181$个查询与$5,693$条复杂SQL，覆盖$200$个数
 \section{本章小结}
 \label{sec:ch5_summary}
 
-本章给出了数据集构建的完整流程，并将数据相关的关键图表集中呈现：图\ref{fig:dataset}总结了从大语言模型生成到SQL对配对与标签校验的整体流水线；表\ref{tab:llm_queries}统计了跨域测试集中不同大语言模型生成预测SQL的数量分布；表\ref{tab:keyword_performance_new}进一步从关键词角度刻画了Spider、BIRD、WikiSQL等数据集的结构差异。总体而言，本文以Spider为核心来源构建Spider-pair train，并通过test suite判别、GPT-4判别与人工复核的多阶段策略获得高可信功能一致性标签 \citep{yu2018spider, zhong2020semantic, liu2023gevalnlgevaluationusing}；同时构建Spider-pair dev与Spider-DK、BIRD、WikiSQL三类跨域测试集，用于系统评估评估器的可迁移性 \citep{gan2021exploringunderexploredlimitationscrossdomain, li2024can, zhongSeq2SQL2017}。这些数据为第六章的实验设计与结果分析提供了基础支撑。
+本章给出了数据集构建的完整流程，并将数据相关的关键图表集中呈现：图\ref{fig:dataset}总结了从大语言模型生成到SQL对配对与标签校验的整体流水线；表\ref{tab:llm_queries}统计了跨域测试集中不同大语言模型生成预测SQL的数量分布；表\ref{tab:keyword_performance_new}进一步从关键词角度刻画了Spider、BIRD、WikiSQL等数据集的结构差异。总体而言，本文以Spider为核心来源构建Spider-pair train，并通过test suite判别、GPT-4判别与人工复核的多阶段策略获得高可信功能正确性标签 \citep{yu2018spider, zhong2020semantic, liu2023gevalnlgevaluationusing}；同时构建Spider-pair dev与Spider-DK、BIRD、WikiSQL三类跨域测试集，用于系统评估评估器的可迁移性 \citep{gan2021exploringunderexploredlimitationscrossdomain, li2024can, zhongSeq2SQL2017}。这些数据为第六章的实验设计与结果分析提供了基础支撑。
