@@ -2,27 +2,27 @@
 \contentsline {figure}{\numberline {1.1}{\ignorespaces 冗余 JOIN 导致执行类评估假阳性的示例}}{4}{figure.caption.7}%
 \addvspace {10.0pt}
 \addvspace {10.0pt}
-\contentsline {figure}{\numberline {3.1}{\ignorespaces SQL的AST与RelNode表示}}{19}{figure.caption.8}%
-\contentsline {figure}{\numberline {3.2}{\ignorespaces 谓词下推的SQL示例}}{20}{figure.caption.9}%
-\contentsline {figure}{\numberline {3.3}{\ignorespaces 谓词下推的RelNode结构}}{21}{figure.caption.10}%
-\contentsline {figure}{\numberline {3.4}{\ignorespaces RelPM部分匹配示意}}{26}{figure.caption.11}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces SQL的AST与RelNode表示}}{18}{figure.caption.8}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces 谓词下推的SQL示例}}{19}{figure.caption.9}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces 谓词下推的RelNode结构}}{20}{figure.caption.10}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces RelPM部分匹配示意}}{25}{figure.caption.11}%
 \addvspace {10.0pt}
-\contentsline {figure}{\numberline {4.1}{\ignorespaces FuncEvalGMN整体流程}}{29}{figure.caption.12}%
-\contentsline {figure}{\numberline {4.2}{\ignorespaces 内容节点表征模型}}{32}{figure.caption.13}%
-\contentsline {figure}{\numberline {4.3}{\ignorespaces 跨图全局位置编码示意}}{34}{figure.caption.14}%
-\contentsline {figure}{\numberline {4.4}{\ignorespaces 图匹配网络编码流程}}{35}{figure.caption.15}%
-\contentsline {figure}{\numberline {4.5}{\ignorespaces 不同传播阶段的注意力图}}{41}{figure.caption.16}%
+\contentsline {figure}{\numberline {4.1}{\ignorespaces FuncEvalGMN整体流程}}{28}{figure.caption.12}%
+\contentsline {figure}{\numberline {4.2}{\ignorespaces 内容节点表征模型}}{31}{figure.caption.13}%
+\contentsline {figure}{\numberline {4.3}{\ignorespaces 跨图全局位置编码示意}}{33}{figure.caption.14}%
+\contentsline {figure}{\numberline {4.4}{\ignorespaces 图匹配网络编码流程}}{34}{figure.caption.15}%
+\contentsline {figure}{\numberline {4.5}{\ignorespaces 不同传播阶段的注意力图}}{40}{figure.caption.16}%
 \addvspace {10.0pt}
-\contentsline {figure}{\numberline {5.1}{\ignorespaces 数据集构建流程}}{44}{figure.caption.17}%
+\contentsline {figure}{\numberline {5.1}{\ignorespaces 数据集构建流程}}{43}{figure.caption.17}%
 \addvspace {10.0pt}
-\contentsline {figure}{\numberline {6.1}{\ignorespaces 关键结构子集上的AUC对比}}{51}{figure.caption.21}%
-\contentsline {figure}{\numberline {6.2}{\ignorespaces 不同模型变体的AUC训练趋势}}{54}{figure.caption.25}%
-\contentsline {figure}{\numberline {6.3}{\ignorespaces 不同SQL生成模型的评估结果}}{55}{figure.caption.26}%
-\contentsline {figure}{\numberline {6.4}{\ignorespaces Test Suite Accuracy假阳性示例（一）}}{55}{figure.caption.27}%
-\contentsline {figure}{\numberline {6.5}{\ignorespaces Test Suite Accuracy假阳性示例（二）}}{56}{figure.caption.28}%
-\contentsline {figure}{\numberline {6.6}{\ignorespaces Test Suite Accuracy假阴性示例}}{56}{figure.caption.29}%
-\contentsline {figure}{\numberline {6.7}{\ignorespaces FuncEvalGMN假阳性示例}}{56}{figure.caption.30}%
-\contentsline {figure}{\numberline {6.8}{\ignorespaces FuncEvalGMN假阴性示例}}{57}{figure.caption.31}%
+\contentsline {figure}{\numberline {6.1}{\ignorespaces 关键结构子集上的AUC对比}}{50}{figure.caption.21}%
+\contentsline {figure}{\numberline {6.2}{\ignorespaces 不同模型变体的AUC训练趋势}}{53}{figure.caption.25}%
+\contentsline {figure}{\numberline {6.3}{\ignorespaces 不同SQL生成模型的评估结果}}{54}{figure.caption.26}%
+\contentsline {figure}{\numberline {6.4}{\ignorespaces Test Suite Accuracy假阳性示例（一）}}{54}{figure.caption.27}%
+\contentsline {figure}{\numberline {6.5}{\ignorespaces Test Suite Accuracy假阳性示例（二）}}{55}{figure.caption.28}%
+\contentsline {figure}{\numberline {6.6}{\ignorespaces Test Suite Accuracy假阴性示例}}{55}{figure.caption.29}%
+\contentsline {figure}{\numberline {6.7}{\ignorespaces FuncEvalGMN假阳性示例}}{55}{figure.caption.30}%
+\contentsline {figure}{\numberline {6.8}{\ignorespaces FuncEvalGMN假阴性示例}}{56}{figure.caption.31}%
 \addvspace {10.0pt}
 \addvspace {10.0pt}
 \contentsfinish 

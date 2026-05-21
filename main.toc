@@ -2,18 +2,18 @@
 \contentsline {section}{\numberline {1.1}研究背景与意义}{1}{section.1.1}%
 \contentsline {subsection}{\numberline {1.1.1}Text-to-SQL需求}{1}{subsection.1.1.1}%
 \contentsline {subsection}{\numberline {1.1.2}Text-to-SQL 评估需求}{2}{subsection.1.1.2}%
-\contentsline {section}{\numberline {1.2}Text-to-SQL 评估研究现状}{3}{section.1.2}%
-\contentsline {subsection}{\numberline {1.2.1}执行类评估方法研究现状}{3}{subsection.1.2.1}%
-\contentsline {subsection}{\numberline {1.2.2}匹配类评估方法}{4}{subsection.1.2.2}%
-\contentsline {subsection}{\numberline {1.2.3}形式化等价验证方法}{5}{subsection.1.2.3}%
+\contentsline {section}{\numberline {1.2}Text-to-SQL 评估研究现状}{2}{section.1.2}%
+\contentsline {subsection}{\numberline {1.2.1}执行类评估方法研究现状}{2}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.2}匹配类评估方法}{3}{subsection.1.2.2}%
+\contentsline {subsection}{\numberline {1.2.3}形式化等价验证方法}{4}{subsection.1.2.3}%
 \contentsline {subsection}{\numberline {1.2.4}预训练模型类评估方法}{5}{subsection.1.2.4}%
-\contentsline {subsection}{\numberline {1.2.5}大语言模型评估方法}{6}{subsection.1.2.5}%
+\contentsline {subsection}{\numberline {1.2.5}大语言模型评估方法}{5}{subsection.1.2.5}%
 \contentsline {subsection}{\numberline {1.2.6}现有评估方法总结}{6}{subsection.1.2.6}%
 \contentsline {section}{\numberline {1.3}本文主要工作}{7}{section.1.3}%
 \contentsline {subsection}{\numberline {1.3.1}SQL 语义图表示}{7}{subsection.1.3.1}%
-\contentsline {subsection}{\numberline {1.3.2}RelPM 规则匹配基线}{8}{subsection.1.3.2}%
+\contentsline {subsection}{\numberline {1.3.2}RelPM 规则匹配基线}{7}{subsection.1.3.2}%
 \contentsline {subsection}{\numberline {1.3.3}FuncEvalGMN 学习建模}{8}{subsection.1.3.3}%
-\contentsline {subsection}{\numberline {1.3.4}Spider-pair 数据支撑和实验评估}{9}{subsection.1.3.4}%
+\contentsline {subsection}{\numberline {1.3.4}Spider-pair 数据支撑和实验评估}{8}{subsection.1.3.4}%
 \contentsline {subsection}{\numberline {1.3.5}本文工作总结}{9}{subsection.1.3.5}%
 \contentsline {section}{\numberline {1.4}论文结构安排}{9}{section.1.4}%
 \contentsline {chapter}{\numberline {第二章\hspace {.3em}}相关理论基础}{11}{chapter.2}%
@@ -26,7 +26,7 @@
 \contentsline {section}{\numberline {2.3}图神经网络基础}{14}{section.2.3}%
 \contentsline {subsection}{\numberline {2.3.1}消息传递机制}{14}{subsection.2.3.1}%
 \contentsline {section}{\numberline {2.4}图相似度学习}{14}{section.2.4}%
-\contentsline {subsection}{\numberline {2.4.1}图级表示学习}{15}{subsection.2.4.1}%
+\contentsline {subsection}{\numberline {2.4.1}图级表示学习}{14}{subsection.2.4.1}%
 \contentsline {subsection}{\numberline {2.4.2}图匹配网络}{15}{subsection.2.4.2}%
 \contentsline {subsection}{\numberline {2.4.3}跨图注意力机制}{15}{subsection.2.4.3}%
 \contentsline {subsection}{\numberline {2.4.4}图位置编码}{15}{subsection.2.4.4}%
@@ -34,84 +34,84 @@
 \contentsline {subsection}{\numberline {2.5.1}图增强策略}{16}{subsection.2.5.1}%
 \contentsline {subsection}{\numberline {2.5.2}对比学习目标}{16}{subsection.2.5.2}%
 \contentsline {subsection}{\numberline {2.5.3}预训练与微调范式}{16}{subsection.2.5.3}%
-\contentsline {section}{\numberline {2.6}本章小结}{17}{section.2.6}%
-\contentsline {chapter}{\numberline {第三章\hspace {.3em}}SQL结构化表示与规则匹配方法}{18}{chapter.3}%
-\contentsline {section}{\numberline {3.1}功能正确性评估问题定义}{18}{section.3.1}%
-\contentsline {section}{\numberline {3.2}SQL 结构化表示}{18}{section.3.2}%
-\contentsline {subsection}{\numberline {3.2.1}AST 与逻辑计划差异}{18}{subsection.3.2.1}%
-\contentsline {subsection}{\numberline {3.2.2}关系算子树}{19}{subsection.3.2.2}%
-\contentsline {subsection}{\numberline {3.2.3}Calcite逻辑计划生成}{20}{subsection.3.2.3}%
-\contentsline {subsection}{\numberline {3.2.4}谓词下推示例}{20}{subsection.3.2.4}%
-\contentsline {section}{\numberline {3.3}SQL异构图表示}{22}{section.3.3}%
-\contentsline {subsection}{\numberline {3.3.1}图定义}{22}{subsection.3.3.1}%
-\contentsline {subsection}{\numberline {3.3.2}RelNode节点类型}{22}{subsection.3.3.2}%
-\contentsline {subsection}{\numberline {3.3.3}逻辑流边}{23}{subsection.3.3.3}%
-\contentsline {subsection}{\numberline {3.3.4}数据流边}{23}{subsection.3.3.4}%
-\contentsline {subsection}{\numberline {3.3.5}图构建流程}{23}{subsection.3.3.5}%
-\contentsline {section}{\numberline {3.4}RelPM规则匹配方法}{24}{section.3.4}%
-\contentsline {subsection}{\numberline {3.4.1}节点属性比较}{24}{subsection.3.4.1}%
-\contentsline {subsection}{\numberline {3.4.2}递归节点匹配}{25}{subsection.3.4.2}%
-\contentsline {subsection}{\numberline {3.4.3}整体相似度计算}{26}{subsection.3.4.3}%
-\contentsline {subsection}{\numberline {3.4.4}子树加权打分}{27}{subsection.3.4.4}%
-\contentsline {subsection}{\numberline {3.4.5}复杂度与适用性分析}{27}{subsection.3.4.5}%
-\contentsline {section}{\numberline {3.5}本章小结}{27}{section.3.5}%
-\contentsline {chapter}{\numberline {第四章\hspace {.3em}}SQL功能正确性建模与训练}{29}{chapter.4}%
-\contentsline {section}{\numberline {4.1}整体框架}{29}{section.4.1}%
-\contentsline {section}{\numberline {4.2}任务建模}{30}{section.4.2}%
-\contentsline {subsection}{\numberline {4.2.1}输入输出}{30}{subsection.4.2.1}%
-\contentsline {subsection}{\numberline {4.2.2}建模挑战}{30}{subsection.4.2.2}%
-\contentsline {section}{\numberline {4.3}节点与边表征}{31}{section.4.3}%
-\contentsline {subsection}{\numberline {4.3.1}计算节点表征}{31}{subsection.4.3.1}%
-\contentsline {subsection}{\numberline {4.3.2}内容节点表征}{31}{subsection.4.3.2}%
-\contentsline {subsection}{\numberline {4.3.3}边类型表征}{31}{subsection.4.3.3}%
-\contentsline {section}{\numberline {4.4}位置编码}{32}{section.4.4}%
-\contentsline {subsection}{\numberline {4.4.1}随机游走位置编码}{33}{subsection.4.4.1}%
-\contentsline {subsection}{\numberline {4.4.2}跨图全局位置编码}{33}{subsection.4.4.2}%
-\contentsline {subsection}{\numberline {4.4.3}位置编码融合}{34}{subsection.4.4.3}%
-\contentsline {section}{\numberline {4.5}图匹配网络}{35}{section.4.5}%
-\contentsline {subsection}{\numberline {4.5.1}图内消息传递}{36}{subsection.4.5.1}%
-\contentsline {subsection}{\numberline {4.5.2}跨图注意力}{36}{subsection.4.5.2}%
-\contentsline {subsection}{\numberline {4.5.3}节点更新}{37}{subsection.4.5.3}%
-\contentsline {subsection}{\numberline {4.5.4}图级聚合}{37}{subsection.4.5.4}%
-\contentsline {subsection}{\numberline {4.5.5}相似度计算}{37}{subsection.4.5.5}%
-\contentsline {section}{\numberline {4.6}训练策略}{37}{section.4.6}%
-\contentsline {subsection}{\numberline {4.6.1}图对比学习预训练}{38}{subsection.4.6.1}%
-\contentsline {subsection}{\numberline {4.6.2}有监督微调}{39}{subsection.4.6.2}%
-\contentsline {section}{\numberline {4.7}注意力图分析}{39}{section.4.7}%
-\contentsline {subsection}{\numberline {4.7.1}注意力图构造}{40}{subsection.4.7.1}%
-\contentsline {subsection}{\numberline {4.7.2}传播阶段差异}{40}{subsection.4.7.2}%
-\contentsline {subsection}{\numberline {4.7.3}误差诊断}{40}{subsection.4.7.3}%
-\contentsline {section}{\numberline {4.8}本章小结}{41}{section.4.8}%
-\contentsline {chapter}{\numberline {第五章\hspace {.3em}}数据集构建}{43}{chapter.5}%
-\contentsline {section}{\numberline {5.1}样本定义}{43}{section.5.1}%
-\contentsline {section}{\numberline {5.2}Spider-pair训练集}{43}{section.5.2}%
-\contentsline {section}{\numberline {5.3}测试集构建}{44}{section.5.3}%
-\contentsline {section}{\numberline {5.4}预测SQL来源统计}{45}{section.5.4}%
-\contentsline {section}{\numberline {5.5}标签生成与校验}{45}{section.5.5}%
-\contentsline {section}{\numberline {5.6}关键词分布统计}{46}{section.5.6}%
-\contentsline {section}{\numberline {5.7}本章小结}{46}{section.5.7}%
-\contentsline {chapter}{\numberline {第六章\hspace {.3em}}实验设计与结果分析}{47}{chapter.6}%
-\contentsline {section}{\numberline {6.1}实验设置与评测指标}{47}{section.6.1}%
-\contentsline {subsection}{\numberline {6.1.1}数据集划分和对比方法}{47}{subsection.6.1.1}%
-\contentsline {subsection}{\numberline {6.1.2}评价指标}{47}{subsection.6.1.2}%
-\contentsline {section}{\numberline {6.2}总体性能分析}{49}{section.6.2}%
-\contentsline {section}{\numberline {6.3}跨域泛化分析}{50}{section.6.3}%
-\contentsline {section}{\numberline {6.4}关键结构分析}{51}{section.6.4}%
-\contentsline {section}{\numberline {6.5}难度分层分析}{52}{section.6.5}%
-\contentsline {section}{\numberline {6.6}消融实验分析}{53}{section.6.6}%
-\contentsline {section}{\numberline {6.7}生成模型评估分析}{54}{section.6.7}%
-\contentsline {section}{\numberline {6.8}执行类指标假阳性分析}{54}{section.6.8}%
-\contentsline {section}{\numberline {6.9}执行类指标假阴性分析}{55}{section.6.9}%
-\contentsline {section}{\numberline {6.10}评估器误判分析}{56}{section.6.10}%
-\contentsline {section}{\numberline {6.11}综合讨论}{57}{section.6.11}%
-\contentsline {section}{\numberline {6.12}本章小结}{57}{section.6.12}%
-\contentsline {chapter}{\numberline {第七章\hspace {.3em}}总结与展望}{59}{chapter.7}%
-\contentsline {section}{\numberline {7.1}研究工作总结}{59}{section.7.1}%
-\contentsline {section}{\numberline {7.2}主要研究结论}{60}{section.7.2}%
-\contentsline {section}{\numberline {7.3}适用边界和局限性分析}{61}{section.7.3}%
-\contentsline {section}{\numberline {7.4}未来工作展望}{61}{section.7.4}%
-\contentsline {section}{\numberline {7.5}本章小结}{62}{section.7.5}%
-\contentsline {chapter}{参考文献}{63}{appendix*.32}%
-\contentsline {chapter}{致谢}{68}{appendix*.33}%
-\contentsline {chapter}{北京大学学位论文原创性声明和使用授权说明}{69}{appendix*.34}%
+\contentsline {section}{\numberline {2.6}本章小结}{16}{section.2.6}%
+\contentsline {chapter}{\numberline {第三章\hspace {.3em}}SQL结构化表示与规则匹配方法}{17}{chapter.3}%
+\contentsline {section}{\numberline {3.1}功能正确性评估问题定义}{17}{section.3.1}%
+\contentsline {section}{\numberline {3.2}SQL 结构化表示}{17}{section.3.2}%
+\contentsline {subsection}{\numberline {3.2.1}AST 与逻辑计划差异}{17}{subsection.3.2.1}%
+\contentsline {subsection}{\numberline {3.2.2}关系算子树}{18}{subsection.3.2.2}%
+\contentsline {subsection}{\numberline {3.2.3}Calcite逻辑计划生成}{19}{subsection.3.2.3}%
+\contentsline {subsection}{\numberline {3.2.4}谓词下推示例}{19}{subsection.3.2.4}%
+\contentsline {section}{\numberline {3.3}SQL异构图表示}{21}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}图定义}{21}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}RelNode节点类型}{21}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}逻辑流边}{22}{subsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.3.4}数据流边}{22}{subsection.3.3.4}%
+\contentsline {subsection}{\numberline {3.3.5}图构建流程}{22}{subsection.3.3.5}%
+\contentsline {section}{\numberline {3.4}RelPM规则匹配方法}{23}{section.3.4}%
+\contentsline {subsection}{\numberline {3.4.1}节点属性比较}{23}{subsection.3.4.1}%
+\contentsline {subsection}{\numberline {3.4.2}递归节点匹配}{24}{subsection.3.4.2}%
+\contentsline {subsection}{\numberline {3.4.3}整体相似度计算}{25}{subsection.3.4.3}%
+\contentsline {subsection}{\numberline {3.4.4}子树加权打分}{26}{subsection.3.4.4}%
+\contentsline {subsection}{\numberline {3.4.5}复杂度与适用性分析}{26}{subsection.3.4.5}%
+\contentsline {section}{\numberline {3.5}本章小结}{26}{section.3.5}%
+\contentsline {chapter}{\numberline {第四章\hspace {.3em}}SQL功能正确性建模与训练}{28}{chapter.4}%
+\contentsline {section}{\numberline {4.1}整体框架}{28}{section.4.1}%
+\contentsline {section}{\numberline {4.2}任务建模}{29}{section.4.2}%
+\contentsline {subsection}{\numberline {4.2.1}输入输出}{29}{subsection.4.2.1}%
+\contentsline {subsection}{\numberline {4.2.2}建模挑战}{29}{subsection.4.2.2}%
+\contentsline {section}{\numberline {4.3}节点与边表征}{30}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}计算节点表征}{30}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}内容节点表征}{30}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}边类型表征}{30}{subsection.4.3.3}%
+\contentsline {section}{\numberline {4.4}位置编码}{31}{section.4.4}%
+\contentsline {subsection}{\numberline {4.4.1}随机游走位置编码}{32}{subsection.4.4.1}%
+\contentsline {subsection}{\numberline {4.4.2}跨图全局位置编码}{32}{subsection.4.4.2}%
+\contentsline {subsection}{\numberline {4.4.3}位置编码融合}{33}{subsection.4.4.3}%
+\contentsline {section}{\numberline {4.5}图匹配网络}{34}{section.4.5}%
+\contentsline {subsection}{\numberline {4.5.1}图内消息传递}{35}{subsection.4.5.1}%
+\contentsline {subsection}{\numberline {4.5.2}跨图注意力}{35}{subsection.4.5.2}%
+\contentsline {subsection}{\numberline {4.5.3}节点更新}{36}{subsection.4.5.3}%
+\contentsline {subsection}{\numberline {4.5.4}图级聚合}{36}{subsection.4.5.4}%
+\contentsline {subsection}{\numberline {4.5.5}相似度计算}{36}{subsection.4.5.5}%
+\contentsline {section}{\numberline {4.6}训练策略}{36}{section.4.6}%
+\contentsline {subsection}{\numberline {4.6.1}图对比学习预训练}{37}{subsection.4.6.1}%
+\contentsline {subsection}{\numberline {4.6.2}有监督微调}{38}{subsection.4.6.2}%
+\contentsline {section}{\numberline {4.7}注意力图分析}{38}{section.4.7}%
+\contentsline {subsection}{\numberline {4.7.1}注意力图构造}{39}{subsection.4.7.1}%
+\contentsline {subsection}{\numberline {4.7.2}传播阶段差异}{39}{subsection.4.7.2}%
+\contentsline {subsection}{\numberline {4.7.3}误差诊断}{39}{subsection.4.7.3}%
+\contentsline {section}{\numberline {4.8}本章小结}{40}{section.4.8}%
+\contentsline {chapter}{\numberline {第五章\hspace {.3em}}数据集构建}{42}{chapter.5}%
+\contentsline {section}{\numberline {5.1}样本定义}{42}{section.5.1}%
+\contentsline {section}{\numberline {5.2}Spider-pair训练集}{42}{section.5.2}%
+\contentsline {section}{\numberline {5.3}测试集构建}{43}{section.5.3}%
+\contentsline {section}{\numberline {5.4}预测SQL来源统计}{44}{section.5.4}%
+\contentsline {section}{\numberline {5.5}标签生成与校验}{44}{section.5.5}%
+\contentsline {section}{\numberline {5.6}关键词分布统计}{45}{section.5.6}%
+\contentsline {section}{\numberline {5.7}本章小结}{45}{section.5.7}%
+\contentsline {chapter}{\numberline {第六章\hspace {.3em}}实验设计与结果分析}{46}{chapter.6}%
+\contentsline {section}{\numberline {6.1}实验设置与评测指标}{46}{section.6.1}%
+\contentsline {subsection}{\numberline {6.1.1}数据集划分和对比方法}{46}{subsection.6.1.1}%
+\contentsline {subsection}{\numberline {6.1.2}评价指标}{46}{subsection.6.1.2}%
+\contentsline {section}{\numberline {6.2}总体性能分析}{48}{section.6.2}%
+\contentsline {section}{\numberline {6.3}跨域泛化分析}{49}{section.6.3}%
+\contentsline {section}{\numberline {6.4}关键结构分析}{50}{section.6.4}%
+\contentsline {section}{\numberline {6.5}难度分层分析}{51}{section.6.5}%
+\contentsline {section}{\numberline {6.6}消融实验分析}{52}{section.6.6}%
+\contentsline {section}{\numberline {6.7}生成模型评估分析}{53}{section.6.7}%
+\contentsline {section}{\numberline {6.8}执行类指标假阳性分析}{53}{section.6.8}%
+\contentsline {section}{\numberline {6.9}执行类指标假阴性分析}{54}{section.6.9}%
+\contentsline {section}{\numberline {6.10}评估器误判分析}{55}{section.6.10}%
+\contentsline {section}{\numberline {6.11}综合讨论}{56}{section.6.11}%
+\contentsline {section}{\numberline {6.12}本章小结}{56}{section.6.12}%
+\contentsline {chapter}{\numberline {第七章\hspace {.3em}}总结与展望}{58}{chapter.7}%
+\contentsline {section}{\numberline {7.1}研究工作总结}{58}{section.7.1}%
+\contentsline {section}{\numberline {7.2}主要研究结论}{59}{section.7.2}%
+\contentsline {section}{\numberline {7.3}适用边界和局限性分析}{60}{section.7.3}%
+\contentsline {section}{\numberline {7.4}未来工作展望}{60}{section.7.4}%
+\contentsline {section}{\numberline {7.5}本章小结}{61}{section.7.5}%
+\contentsline {chapter}{参考文献}{62}{appendix*.32}%
+\contentsline {chapter}{致谢}{67}{appendix*.33}%
+\contentsline {chapter}{北京大学学位论文原创性声明和使用授权说明}{68}{appendix*.34}%
 \contentsfinish 
