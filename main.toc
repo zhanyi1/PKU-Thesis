@@ -3,7 +3,7 @@
 \contentsline {subsection}{\numberline {1.1.1}Text-to-SQL需求}{1}{subsection.1.1.1}%
 \contentsline {subsection}{\numberline {1.1.2}Text-to-SQL 评估需求}{2}{subsection.1.1.2}%
 \contentsline {section}{\numberline {1.2}Text-to-SQL 评估研究现状}{2}{section.1.2}%
-\contentsline {subsection}{\numberline {1.2.1}执行类评估方法研究现状}{2}{subsection.1.2.1}%
+\contentsline {subsection}{\numberline {1.2.1}执行类评估方法}{2}{subsection.1.2.1}%
 \contentsline {subsection}{\numberline {1.2.2}匹配类评估方法}{3}{subsection.1.2.2}%
 \contentsline {subsection}{\numberline {1.2.3}形式化等价验证方法}{4}{subsection.1.2.3}%
 \contentsline {subsection}{\numberline {1.2.4}预训练模型类评估方法}{5}{subsection.1.2.4}%
@@ -25,7 +25,7 @@
 \contentsline {subsection}{\numberline {2.2.2}关系算子树与逻辑计划}{13}{subsection.2.2.2}%
 \contentsline {section}{\numberline {2.3}图神经网络基础}{14}{section.2.3}%
 \contentsline {subsection}{\numberline {2.3.1}消息传递机制}{14}{subsection.2.3.1}%
-\contentsline {section}{\numberline {2.4}图相似度学习}{14}{section.2.4}%
+\contentsline {section}{\numberline {2.4}图相似度学习基础}{14}{section.2.4}%
 \contentsline {subsection}{\numberline {2.4.1}图级表示学习}{14}{subsection.2.4.1}%
 \contentsline {subsection}{\numberline {2.4.2}图匹配网络}{15}{subsection.2.4.2}%
 \contentsline {subsection}{\numberline {2.4.3}跨图注意力机制}{15}{subsection.2.4.3}%

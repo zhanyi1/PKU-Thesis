@@ -1,4 +1,4 @@
-This is XeTeX, Version 3.141592653-2.6-0.999997 (TeX Live 2025) (preloaded format=xelatex 2026.3.2)  21 MAY 2026 15:43
+This is XeTeX, Version 3.141592653-2.6-0.999997 (TeX Live 2025) (preloaded format=xelatex 2026.3.2)  2 JUN 2026 21:12
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -1716,9 +1716,9 @@ Overfull \hbox (589.44579pt too wide) in paragraph at lines 45--46
 
 ]
 LaTeX Font Info:    Font shape `TU/texgyreheros(0)/m/n' will be
-(Font)              scaled to size 15.25694pt on input line 34.
+(Font)              scaled to size 15.25694pt on input line 19.
 LaTeX Font Info:    Font shape `TU/texgyreheros(0)/b/n' will be
-(Font)              scaled to size 11.4427pt on input line 34.
+(Font)              scaled to size 11.4427pt on input line 19.
 
 
 [2
@@ -2137,18 +2137,18 @@ LaTeX2e <2024-11-01> patch level 2
 L3 programming layer <2022/08/05>
  ***********
 Package rerunfilecheck Info: File `main.out' has not changed.
-(rerunfilecheck)             Checksum: 246B90B72995C933E9D96E6CB47EF74B;16712.
+(rerunfilecheck)             Checksum: D3E3AAE8B2D0C373DC05DBCF122C213A;16696.
 Package logreq Info: Writing requests to 'main.run.xml'.
 \openout1 = `main.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 47041 strings out of 473832
- 972990 string characters out of 5729482
- 2052375 words of memory out of 5000000
- 69213 multiletter control sequences out of 15000+600000
+ 47017 strings out of 473832
+ 971342 string characters out of 5729482
+ 2051341 words of memory out of 5000000
+ 69189 multiletter control sequences out of 15000+600000
  578590 words of font info for 234 fonts, out of 8000000 for 9000
  1348 hyphenation exceptions out of 8191
  123i,16n,121p,1296b,6648s stack positions out of 10000i,1000n,20000p,200000b,200000s
 
-Output written on main.xdv (79 pages, 1810944 bytes).
+Output written on main.xdv (79 pages, 1812380 bytes).

@@ -161,7 +161,7 @@ SQL功能不一致的高发点往往集中在三类结构：JOIN、嵌套和GROU
 
 
 
-图\ref{fig:keyword_performance}汇总了JOIN、嵌套、GROUP BY三类查询上的AUC对比。总体趋势为：在JOIN相关查询上，图匹配网络方法的AUC在多个测试集上保持领先，尤其能处理“冗余JOIN导致执行输出一致”的陷阱，这是执行型test suite难以完全避免的典型误判场景。在嵌套与GROUP BY上，Test Suite通常更强或相近，表明当数据库可用且测试套件覆盖充分时，执行判别对语义差异仍非常敏感；但在真实数据库不可用或测试数据库难以维护时，图匹配网络提供了更具可迁移性的无数据库依赖评估路径 \citep{zhong2020semantic}。
+图\ref{fig:keyword_performance}汇总了JOIN、嵌套、GROUP BY三类查询上的AUC对比。总体趋势为：在JOIN相关查询上，图匹配网络方法的AUC在多个测试集上保持领先，尤其能处理“冗余JOIN导致执行输出一致”的陷阱，这是执行型test suite难以完全避免的典型误判场景。在嵌套与GROUP BY上，Test Suite通常更强或相近，表明当数据库可用且测试套件覆盖充分时，执行判别对语义差异仍非常敏感；但在真实数据库不可用或测试数据库难以维护时，图匹配网络提供了更具可迁移性的无数据库执行评估路径 \citep{zhong2020semantic}。
 
 表\ref{tab:performance_comparison}给出三类结构在Spider-pair dev、BIRD-pair dev与Spider-DK-pair dev上的详细对比。可以看到：JOIN类查询中图匹配网络在三套数据上AUC均较高；嵌套与GROUP BY在BIRD上更难，图匹配网络的相关性会出现明显下降，这与BIRD的高复杂度、多领域值分布与更重的JOIN/WHERE组合有关 \citep{li2024can}。这一现象提示：当SQL出现大量领域值、复杂谓词与多表连接时，单纯依赖结构与字段流的图表示仍可能需要更丰富的schema类型信息与更覆盖hard cases的训练样本。
 
